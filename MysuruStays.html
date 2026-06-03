@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MysuruStays — Royal & Serene Wellness</title>
+  <meta name="description" content="Premium booking platform for wellness travellers visiting Mysuru.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet & MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { primary: '#2A5C3D', accent: '#F4A261', hover: '#1E422C', light: '#E9F0EC', gold: '#E9C46A' },
+            neutral: { dark: '#202221', gray: '#757F7A', light: '#F9FAFA', border: '#E1E5E3', muted: '#F0F3F1', white: '#FFFFFF' }
+          },
+          fontFamily: {
+            sans: ['"Outfit"', 'sans-serif'],
+            serif: ['"Lora"', 'serif']
+          },
+          boxShadow: {
+            'card': '0 8px 30px rgba(42,92,61,0.05)',
+            'float': '0 20px 40px rgba(42,92,61,0.08)',
+            'nav': '0 4px 20px rgba(42,92,61,0.04)',
+          },
+          keyframes: {
+            fadeIn: { from: { opacity:'0', transform:'translateY(12px)' }, to: { opacity:'1', transform:'translateY(0)' } },
+            slideDown: { from: { opacity:'0', transform:'translateY(-8px)' }, to: { opacity:'1', transform:'translateY(0)' } },
+            scaleIn: { from: { opacity:'0', transform:'scale(0.96)' }, to: { opacity:'1', transform:'scale(1)' } },
+            slideLeft: { from: { opacity:'0', transform:'translateX(40px)' }, to: { opacity:'1', transform:'translateX(0)' } },
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+            'slide-down': 'slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+            'scale-in': 'scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+            'slide-left': 'slideLeft 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: #F2EFE7; color: #1F1B1D; font-family: 'Plus Jakarta Sans', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #E5DED5; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #82787C; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .leaflet-container { font-family: 'Plus Jakarta Sans', sans-serif; z-index: 1; background: #FFFFFF; }
+    .leaflet-pane, .leaflet-tile, .leaflet-marker-icon, .leaflet-marker-shadow,
+    .leaflet-tile-container, .leaflet-pane > svg, .leaflet-zoom-box,
+    .leaflet-image-layer, .leaflet-layer { position: absolute; left: 0; top: 0; }
+    .leaflet-control { z-index: 800; border-radius: 12px; overflow: hidden; border: none !important; box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important; }
+    .leaflet-top, .leaflet-bottom { z-index: 800; }
+
+    /* Clean, crisp map with pure whites and faint greens */
+    .light-map .leaflet-tile {
+      filter: contrast(1.02) brightness(1.02) saturate(1.1);
+    }
+    .dark-map .leaflet-tile {
+      filter: invert(90%) hue-rotate(180deg) brightness(0.9) contrast(1.1);
+    }
+
+    /* Price Pill Badges (Deep Berry) */
+    .map-price-marker {
+      background: #8B004A; color: #FFFFFF;
+      border-radius: 9999px; padding: 6px 14px;
+      font-size: 13px; font-weight: 800;
+      box-shadow: 0 6px 16px rgba(139,0,74,0.4);
+      border: 2px solid #FFFFFF; white-space: nowrap;
+      cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .map-price-marker:hover { background: #A8105D; transform: scale(1.15); z-index: 900 !important; }
+    
+    @keyframes bouncePill {
+      0%, 100% { transform: scale(1.15) translateY(0); }
+      50% { transform: scale(1.15) translateY(-5px); }
+    }
+    .map-price-marker.active { 
+      background: #A8105D; color: #FFFFFF; 
+      transform: scale(1.15); z-index: 1000 !important; 
+      animation: bouncePill 0.8s infinite ease-in-out;
+      box-shadow: 0 8px 24px rgba(139,0,74,0.5);
+    }
+
+    /* Dining Pill Badges (Dark Contrast) */
+    .map-dining-marker {
+      background: #1F1B1D; color: #FFFFFF;
+      border-radius: 9999px; padding: 4px 10px 4px 4px;
+      font-size: 13px; font-weight: 800;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      display: flex; align-items: center; gap: 6px;
+      cursor: pointer; transition: all 0.2s; border: 1px solid #4B5563;
+    }
+    .map-dining-marker:hover { background: #374151; transform: scale(1.15); z-index: 900 !important; }
+    .map-dining-marker.active { 
+      background: #374151; transform: scale(1.15); z-index: 1000 !important; 
+    }
+    .dining-icon-circle {
+      background: #EF4444; border-radius: 50%; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+    }
+    .dining-icon-circle svg { width: 12px; height: 12px; color: white; }
+
+    /* Custom Leaflet Popup for Dining */
+    .custom-dark-popup .leaflet-popup-content-wrapper { background: transparent; box-shadow: none; padding: 0; }
+    .custom-dark-popup .leaflet-popup-tip-container { display: none; }
+    .custom-dark-popup .leaflet-popup-content { margin: 0; }
+    .dining-popup-card {
+      background: #1F1B1D; color: #fff; border-radius: 12px; overflow: hidden; width: 220px; font-family: sans-serif; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border: 1px solid #374151;
+    }
+    .dining-popup-card img { width: 100%; height: 120px; object-fit: cover; }
+    .dining-popup-card .content { padding: 12px; }
+    .dining-popup-card h4 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: #fff; }
+    .dining-popup-card .meta { font-size: 11px; margin-bottom: 4px; font-weight: 600; }
+    .dining-popup-card .star { color: #FCD34D; }
+    .dining-popup-card .status { color: #10B981; font-size: 11px; margin-bottom: 6px; font-weight: bold; }
+    .dining-popup-card p { margin: 0; font-size: 11px; color: #9CA3AF; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Dark Mode Google Maps CSS Filter */
+    .dark-google-map-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(85%) contrast(100%);
+    }
+
+    /* Landmark Icons */
+    .map-landmark-marker {
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 3px solid #FFFFFF; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .landmark-yoga { background: #C5A059; }
+    .landmark-hospital { background: #8B004A; }
+
+    /* Custom Cluster Bubble */
+    .custom-cluster-icon { display: flex; justify-content: center; align-items: center; }
+    .custom-cluster {
+      background: #8B004A; color: #FFFFFF;
+      border-radius: 9999px; padding: 6px 14px;
+      font-size: 13px; font-weight: 800;
+      box-shadow: 0 8px 20px rgba(139,0,74,0.4);
+      border: 2px solid #FFFFFF; white-space: nowrap;
+      cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .custom-cluster:hover { transform: scale(1.1); background: #A8105D; }
+
+    .modal-overlay { backdrop-filter: blur(12px); background: rgba(31,27,29,0.4); }
+    input:focus, select:focus, textarea:focus { outline: none; }
+  </style>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+window.onerror = function(message, source, lineno, colno, error) {
+  document.body.innerHTML = '<div style="padding: 40px; background: #fff0f0; color: #d00; font-family: monospace; height: 100vh;">' +
+    '<h1>Runtime Error</h1>' +
+    '<p><strong>Message:</strong> ' + message + '</p>' +
+    '<pre>' + (error && error.stack ? error.stack : '') + '</pre>' +
+    '</div>';
+};
+window.onunhandledrejection = function(event) {
+  document.body.innerHTML = '<div style="padding: 40px; background: #fff0f0; color: #d00; font-family: monospace; height: 100vh;">' +
+    '<h1>Promise Error</h1>' +
+    '<p><strong>Reason:</strong> ' + event.reason + '</p>' +
+    '</div>';
+};
+
+const { useState, useEffect, useRef, useCallback, useMemo, createContext, useContext } = React;
+
+// ─── i18n & CURRENCY DICTIONARY ───────────────────────────────────────────────
+const TRANSLATIONS = {
+  'English (IN)': {}, // Default
+  'Français': {
+    'Any week': 'N\'importe quand', 'Add guests': 'Ajouter voyageurs', 'Become a host': 'Devenir hôte', 'Mysuru': 'Mysuru',
+    'Log in': 'Connexion', 'Sign up': 'S\'inscrire', 'Help Centre': 'Centre d\'aide', 'Log out': 'Déconnexion',
+    'Wishlists': 'Favoris', 'Trips': 'Voyages', 'Messages': 'Messages', 'Notifications': 'Notifications',
+    'Profile': 'Profil', 'Account settings': 'Paramètres du compte', 'What brings you to Mysuru?': 'Qu\'est-ce qui vous amène à Mysuru?',
+    '🧘 Yoga & Wellness': '🧘 Yoga et Bien-être', '🏥 Medical Tourism': '🏥 Tourisme Médical', '🍽️ Dining & Cafes': '🍽️ Restaurants et Cafés',
+    'Language and region': 'Langue et région', 'Choose a currency': 'Choisissez une devise', 'Log in or sign up': 'Connexion ou inscription',
+    'Welcome to MysuruStays': 'Bienvenue sur MysuruStays', 'Phone': 'Téléphone', 'Email': 'E-mail',
+    'Continue': 'Continuer', 'Email address': 'Adresse e-mail', 'Phone Number': 'Numéro de téléphone',
+    'Curated Needs:': 'Besoins Curés:', 'Filters:': 'Filtres:', 'curated stays': 'séjours curés', 'found in': 'trouvés à',
+    'Search by Area': 'Recherche par Zone', 'Select Dates': 'Sélectionner des dates', 'Guests': 'Voyageurs',
+    'Adults': 'Adultes', 'Ages 13 or above': '13 ans ou plus', 'Medical Attendant': 'Accompagnateur Médical', 'If required for care': 'Si nécessaire pour les soins',
+    'Search Stays': 'Rechercher des séjours', 'All of Mysuru': 'Tout Mysuru', 'Weekend': 'Week-end', 'Month': 'Mois',
+    'Location': 'Emplacement', 'Hours': 'Heures', 'About': 'À propos', 'Open': 'Ouvert', 'Closes 11 pm': 'Ferme à 23h',
+    'night': 'nuit', 'Back to Retreats': 'Retour aux Retraites', 'Reserve your stay': 'Réservez votre séjour',
+    'You won\'t be charged yet.': 'Vous ne serez pas encore facturé.'
+  },
+  'Español': {
+    'Any week': 'Cualquier semana', 'Add guests': 'Añadir huéspedes', 'Become a host': 'Hazte anfitrión', 'Mysuru': 'Mysuru',
+    'Log in': 'Iniciar sesión', 'Sign up': 'Regístrate', 'Log out': 'Cerrar sesión',
+    'What brings you to Mysuru?': '¿Qué te trae a Mysuru?',
+    '🧘 Yoga & Wellness': '🧘 Yoga y Bienestar', '🏥 Medical Tourism': '🏥 Turismo Médico', '🍽️ Dining & Cafes': '🍽️ Restaurantes y Cafés',
+    'Curated Needs:': 'Necesidades:', 'Search by Area': 'Buscar por Área', 'Select Dates': 'Seleccionar Fechas', 'Guests': 'Huéspedes',
+    'Adults': 'Adultos', 'Search Stays': 'Buscar Alojamientos', 'Language and region': 'Idioma y región', 'Choose a currency': 'Elige una moneda',
+    'night': 'noche', 'Back to Retreats': 'Volver a los Retiros', 'Reserve your stay': 'Reserva tu estancia'
+  },
+  'Deutsch': { 'What brings you to Mysuru?': 'Was führt Sie nach Mysuru?', 'Search Stays': 'Unterkünfte suchen', 'Reserve your stay': 'Buchen Sie Ihren Aufenthalt' },
+  'Italiano': { 'What brings you to Mysuru?': 'Cosa ti porta a Mysuru?', 'Search Stays': 'Cerca Soggiorni', 'Reserve your stay': 'Prenota il tuo soggiorno' },
+  'Português': { 'What brings you to Mysuru?': 'O que te traz a Mysuru?', 'Search Stays': 'Buscar Estadias', 'Reserve your stay': 'Reserve sua estadia' },
+  'Русский': { 'What brings you to Mysuru?': 'Что привело вас в Майсур?', 'Search Stays': 'Поиск Жилья', 'Reserve your stay': 'Забронировать проживание' },
+  '日本語': { 'What brings you to Mysuru?': 'マイソールへようこそ', 'Search Stays': '滞在先を検索', 'Reserve your stay': '滞在を予約する' },
+  '中文': { 'What brings you to Mysuru?': '是什么让您来到迈索尔？', 'Search Stays': '搜索住宿', 'Reserve your stay': '预订住宿' },
+  '한국어': { 'What brings you to Mysuru?': '마이소르에 오신 것을 환영합니다', 'Search Stays': '숙소 검색', 'Reserve your stay': '예약하기' },
+  'العربية': { 'What brings you to Mysuru?': 'ما الذي أتى بك إلى ميسورو؟', 'Search Stays': 'البحث عن إقامة', 'Reserve your stay': 'احجز إقامتك' },
+  'हिन्दी': { 'What brings you to Mysuru?': 'मैसूर में आपका क्या काम है?', 'Search Stays': 'रुकने की जगह खोजें', 'Reserve your stay': 'अपना ठहराव बुक करें' },
+  'Türkçe': { 'What brings you to Mysuru?': 'Sizi Mysuru\'ya getiren nedir?', 'Search Stays': 'Konaklama Ara', 'Reserve your stay': 'Konaklamanızı ayırtın' },
+  'Nederlands': { 'What brings you to Mysuru?': 'Wat brengt u naar Mysuru?', 'Search Stays': 'Zoek verblijf' },
+  'Svenska': { 'What brings you to Mysuru?': 'Vad för dig till Mysuru?', 'Search Stays': 'Sök boende' },
+  'Polski': { 'What brings you to Mysuru?': 'Co sprowadza cię do Mysuru?', 'Search Stays': 'Szukaj noclegu' },
+  'עברית': { 'What brings you to Mysuru?': 'מה מביא אותך למייסור?', 'Search Stays': 'חפש מקומות לינה' },
+  'ไทย': { 'What brings you to Mysuru?': 'อะไรนำคุณมาที่ไมซูรู?', 'Search Stays': 'ค้นหาที่พัก' },
+  'Tiếng Việt': { 'What brings you to Mysuru?': 'Điều gì đưa bạn đến Mysuru?', 'Search Stays': 'Tìm nơi ở' },
+  'Bahasa Indonesia': { 'What brings you to Mysuru?': 'Apa yang membawa Anda ke Mysuru?', 'Search Stays': 'Cari Penginapan' }
+};
+
+const EXCHANGE_RATES = {
+  '₹ INR': { rate: 1, symbol: '₹', name: 'Indian Rupee' },
+  '؋ AFN': { rate: 0.86, symbol: '؋', name: 'Afghan Afghani' },
+  'L ALL': { rate: 1.13, symbol: 'L', name: 'Albanian Lek' },
+  'د.ج DZD': { rate: 1.62, symbol: 'د.ج', name: 'Algerian Dinar' },
+  '$ ARS': { rate: 10.5, symbol: '$', name: 'Argentine Peso' },
+  '$ AUD': { rate: 0.018, symbol: '$', name: 'Australian Dollar' },
+  '.د.ب BHD': { rate: 0.0045, symbol: '.د.ب', name: 'Bahraini Dinar' },
+  '৳ BDT': { rate: 1.3, symbol: '৳', name: 'Bangladeshi Taka' },
+  'R$ BRL': { rate: 0.06, symbol: 'R$', name: 'Brazilian Real' },
+  '$ CAD': { rate: 0.016, symbol: '$', name: 'Canadian Dollar' },
+  '$ CLP': { rate: 11.5, symbol: '$', name: 'Chilean Peso' },
+  '¥ CNY': { rate: 0.086, symbol: '¥', name: 'Chinese Yuan (Renminbi)' },
+  '$ COP': { rate: 47, symbol: '$', name: 'Colombian Peso' },
+  'kr DKK': { rate: 0.082, symbol: 'kr', name: 'Danish Krone' },
+  'E£ EGP': { rate: 0.57, symbol: 'E£', name: 'Egyptian Pound' },
+  '€ EUR': { rate: 0.011, symbol: '€', name: 'Euro' },
+  '$ HKD': { rate: 0.094, symbol: '$', name: 'Hong Kong Dollar' },
+  'kr ISK': { rate: 1.66, symbol: 'kr', name: 'Icelandic Króna' },
+  'Rp IDR': { rate: 189, symbol: 'Rp', name: 'Indonesian Rupiah' },
+  '₪ ILS': { rate: 0.045, symbol: '₪', name: 'New Israeli Shekel' },
+  '¥ JPY': { rate: 1.82, symbol: '¥', name: 'Japanese Yen' },
+  'د.ك KWD': { rate: 0.0037, symbol: 'د.ك', name: 'Kuwaiti Dinar' },
+  'RM MYR': { rate: 0.057, symbol: 'RM', name: 'Malaysian Ringgit' },
+  '$ MXN': { rate: 0.2, symbol: '$', name: 'Mexican Peso' },
+  '$ NZD': { rate: 0.02, symbol: '$', name: 'New Zealand Dollar' },
+  '₦ NGN': { rate: 14.5, symbol: '₦', name: 'Nigerian Naira' },
+  'kr NOK': { rate: 0.13, symbol: 'kr', name: 'Norwegian Krone' },
+  'ر.ع. OMR': { rate: 0.0046, symbol: 'ر.ع.', name: 'Omani Rial' },
+  '₨ PKR': { rate: 3.33, symbol: '₨', name: 'Pakistani Rupee' },
+  'S/. PEN': { rate: 0.045, symbol: 'S/.', name: 'Peruvian Sol' },
+  '₱ PHP': { rate: 0.68, symbol: '₱', name: 'Philippine Peso' },
+  'ر.ق QAR': { rate: 0.044, symbol: 'ر.ق', name: 'Qatari Riyal' },
+  '₽ RUB': { rate: 1.1, symbol: '₽', name: 'Russian Ruble' },
+  'ر.س SAR': { rate: 0.045, symbol: 'ر.س', name: 'Saudi Riyal' },
+  '$ SGD': { rate: 0.016, symbol: '$', name: 'Singapore Dollar' },
+  'R ZAR': { rate: 0.23, symbol: 'R', name: 'South African Rand' },
+  '₩ KRW': { rate: 16, symbol: '₩', name: 'South Korean Won' },
+  '₨ LKR': { rate: 3.6, symbol: '₨', name: 'Sri Lankan Rupee' },
+  'kr SEK': { rate: 0.125, symbol: 'kr', name: 'Swedish Krona' },
+  'CHF CHF': { rate: 0.011, symbol: 'CHF', name: 'Swiss Franc' },
+  '฿ THB': { rate: 0.43, symbol: '฿', name: 'Thai Baht' },
+  '₺ TRY': { rate: 0.38, symbol: '₺', name: 'Turkish Lira' },
+  'د.إ AED': { rate: 0.044, symbol: 'د.إ', name: 'UAE Dirham' },
+  '£ GBP': { rate: 0.0094, symbol: '£', name: 'British Pound Sterling' },
+  '$ USD': { rate: 0.012, symbol: '$', name: 'United States Dollar' },
+  '₫ VND': { rate: 295, symbol: '₫', name: 'Vietnamese Dong' },
+  'CFA XOF': { rate: 7.2, symbol: 'CFA', name: 'West African CFA Franc' }
+};
+
+const I18nContext = createContext({ lang: 'English (IN)', setLang: ()=>{}, curr: '₹ INR', setCurr: ()=>{}, t: k=>k, formatPrice: p=>p });
+const useI18n = () => useContext(I18nContext);
+
+// ─── SVG ICONS ─────────────────────────────────────────────────────────────
+const I = {
+  User:    ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  Globe:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
+  Menu:    ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
+  Search:  ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="16" height="16"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+  X:       ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  Check:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" width="18" height="18"><polyline points="20 6 9 17 4 12"/></svg>,
+  Star:    ()=><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1" width="14" height="14"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+  Heart:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>,
+  Trips:   ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+  Message: ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  Bell:    ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="20" height="20"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
+  MapPin:  ()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="16" height="16"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>,
+  Calendar:()=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" width="16" height="16"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+};
+
+// ─── MOCK DATA ─────────────────────────────────────────────────────────────
+const LANDMARKS = [
+  { id:'L1', name:'Mysore Palace', type:'transit',    lat:12.3052, lng:76.6552, icon:'🏰', area:'Central Mysuru' },
+  { id:'L2', name:'Chamundi Hill', type:'transit',    lat:12.2750, lng:76.6700, icon:'⛰️', area:'Outskirts' },
+  { id:'L3', name:'KPJAYI Ashtanga Institute', type:'yoga', lat:12.3275, lng:76.6210, icon:'🧘', area:'Gokulam' },
+  { id:'L4', name:'JSS Hospital', type:'medical', lat:12.2985, lng:76.6540, icon:'🏥', area:'Agrahara' },
+];
+
+const STAYS = [
+  { id:'S1', title:'AyurYoga Eco-Ashram', host:'AyurYoga', price:4500, lat:12.1000, lng:76.5000, rating:4.9, reviews:170, type:'Eco-Ashram', area:'Kabini River', photos:['./media__1780060627579.png'], amenities:[], diets:['ayurvedic','vegan'], access:['ground_floor'], rules:[] },
+  { id:'S2', title:'Yoga Dhaama Retreats', host:'Yoga Dhaama', price:3200, lat:12.4200, lng:76.6800, rating:4.4, reviews:308, type:'Retreat Center', area:'Srirangapatna', photos:['./media__1780060724570.png'], amenities:[], diets:['vegan'], access:['lift'], rules:[] },
+  { id:'S3', title:'Yoga Gita Shala', host:'Yoga Gita', price:2800, lat:12.3270, lng:76.6210, rating:4.9, reviews:53, type:'Retreat Center', area:'Gokulam', photos:['./media__1780060815523.png'], amenities:[], diets:['vegetarian'], access:[], rules:['substance-free'] },
+  { id:'S4', title:'Manasthala Mindful Living', host:'Manasthala', price:5500, lat:12.3285, lng:76.6235, rating:4.4, reviews:28, type:'Boutique Homestay', area:'Gokulam', photos:['./media__1780060869318.png'], amenities:[], diets:['vegan'], access:[], rules:[] },
+  { id:'S5', title:'Indus Valley Ayurvedic Centre (IVAC)', host:'IVAC', price:8500, lat:12.2750, lng:76.6700, rating:4.8, reviews:412, type:'Wellness Resort', area:'Chamundi Hill', photos:['./media__1780061049659.jpg'], amenities:[], diets:['ayurvedic'], access:['wheelchair'], rules:[] },
+  { id:'S6', title:'Yogadarshanam', host:'Yogadarshanam', price:3800, lat:12.3200, lng:76.6500, rating:4.6, reviews:89, type:'Wellness School', area:'Central Mysuru', photos:['https://images.unsplash.com/photo-1501183638710-841dd1904471?auto=format&fit=crop&q=80&w=800'], amenities:[], diets:['vegetarian'], access:[], rules:[] }
+];
+
+const RESTAURANTS = [
+  { id: 'R1', title: 'ZLASH - At The Top', area: 'Ring Rd, RTO East', type: 'Cafe', price: '₹200-600', rating: 4.8, reviews: '1.7K', lat: 12.3150, lng: 76.6380, photos: ['https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&q=80&w=800'], desc: 'Good aesthetics, food and customer service', status: 'Open - Closes 10:30 pm', address: '3rd Floor, No 840, Ring Rd' },
+  { id: 'R2', title: 'A1 Rail Resto cafe', area: 'Kaveri Nagara', type: 'Cafe', price: '₹200-400', rating: 4.3, reviews: '427', lat: 12.3390, lng: 76.6500, photos: ['https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800'], desc: 'The food and the service was very nice and beautiful', status: 'Open', address: 'Near, Ring Rd' },
+  { id: 'R3', title: 'Sitara Rooftop Cafe', area: 'New Kantharaj Urs Rd', type: 'Cafe', price: '₹200-400', rating: 4.3, reviews: '169', lat: 12.2960, lng: 76.6300, photos: ['https://images.unsplash.com/photo-1582046897914-10b271d44c8d?auto=format&fit=crop&q=80&w=800'], desc: 'Beautiful terrace, friendly staff, tasty food and great coffee.', status: 'Open', address: '918, CH2, SOUTH, MAIN' },
+  { id: 'R4', title: 'Heritage Hashtag Cafe', area: 'Vanivilasa Rd', type: 'Restaurant', price: '₹200-400', rating: 4.3, reviews: '329', lat: 12.3080, lng: 76.6450, photos: ['https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&q=80&w=800'], desc: 'Great Service, good food and amazing atmosphere', status: 'Open', address: 'siddappa squre, 1063 Alak' },
+  { id: 'R5', title: 'Le Terrace Cafe Mysore', area: 'Gokulam', type: 'Cafe', price: '₹200-1,200', rating: 4.1, reviews: '1.1K', lat: 12.3275, lng: 76.6212, photos: ['https://images.unsplash.com/photo-1525610553991-2bede1a236e2?auto=format&fit=crop&q=80&w=800'], desc: 'Charming rooftop dining with diverse cuisine options.', status: 'Open', address: 'Old # 86, New, 39/1, Gokulam Main Rd' },
+  { id: 'R6', title: 'Old Green House Cafe', area: 'Gokulam', type: 'Restaurant', price: '₹200-400', rating: 4.9, reviews: '446', lat: 12.3290, lng: 76.6200, photos: ['https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800'], desc: 'Renowned for its lush green ambiance and stellar menu.', status: 'Open', address: '226, 1st main road, 8th Cross Rd' },
+  { id: 'R7', title: 'The Urban Deck', area: 'Nelson Mandela Rd', type: 'Cafe', price: '₹200-400', rating: 4.2, reviews: '1.1K', lat: 12.3380, lng: 76.6420, photos: ['https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&q=80&w=800'], desc: 'Popular evening hangout spot with ambient lighting.', status: 'Open', address: '#11, Nelson Mandela Rd' },
+  { id: 'R8', title: 'Aaina', area: 'Sri Raghavendra Nagar', type: 'Restaurant', price: '₹400-1,600', rating: 4.7, reviews: '861', lat: 12.3200, lng: 76.6600, photos: ['https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&q=80&w=800'], desc: 'Premium multi-cuisine restaurant in bimba hotels building.', status: 'Open', address: 'ground floor, bimba hotels building' },
+  { id: 'R9', title: 'Myka Cafe Mysore', area: 'Gokulam', type: 'Vegetarian', price: '₹200-400', rating: 4.5, reviews: '1.1K', lat: 12.3260, lng: 76.6190, photos: ['https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&q=80&w=800'], desc: 'Casual cafe for mixed cuisine.', status: 'Open', address: '378, 9th Cross Rd, near Itsybitsy' },
+  { id: 'R10', title: 'Mile High Roasters', area: 'Vijayanagar', type: 'Cafe', price: '₹200-400', rating: 4.7, reviews: '519', lat: 12.3160, lng: 76.6060, photos: ['https://images.unsplash.com/photo-1507133750070-4412284dc845?auto=format&fit=crop&q=80&w=800'], desc: 'Dedicated artisanal coffee roasters with exquisite blends.', status: 'Open', address: 'No 825, Ring Rd, near Extreme Fitness' },
+  { id: 'R11', title: 'White Teak Coffee Roasters', area: 'Gokulam', type: 'Cafe', price: '₹200-600', rating: 4.0, reviews: '1.6K', lat: 12.3270, lng: 76.6210, photos: ['https://images.unsplash.com/photo-1600093463592-8e36ae95ef56?auto=format&fit=crop&q=80&w=800'], desc: 'Amazing coffee, delicious and fresh food and a beautiful garden.', status: 'Open', address: 'D13/B, Gokulam Main Rd' },
+  { id: 'R12', title: 'Cuppa Redefined', area: 'Indira Nagara', type: 'Cafe', price: '₹200-400', rating: 4.5, reviews: '1.7K', lat: 12.3020, lng: 76.6660, photos: ['https://images.unsplash.com/photo-1559925393-8be0ec4767c8?auto=format&fit=crop&q=80&w=800'], desc: 'Cozy and redefined coffee experience at Mall of Mysore.', status: 'Open', address: 'Gfk 01, Ground Floor, Mall of Mysore' },
+  { id: 'R13', title: 'HAVANA - Rooftop Cafe', area: 'Campus Rd', type: 'Cafe', price: '₹200-400', rating: 4.2, reviews: '1.5K', lat: 12.3150, lng: 76.6150, photos: ['https://images.unsplash.com/photo-1481833751842-31b70f10b046?auto=format&fit=crop&q=80&w=800'], desc: 'Bustling vegetarian rooftop cafe with a great vibe.', status: 'Open', address: '230, Campus Rd' },
+  { id: 'R14', title: 'Roy\'s Cafe', area: 'Gokulam', type: 'Cafe', price: '₹200-400', rating: 4.2, reviews: '1.4K', lat: 12.3255, lng: 76.6215, photos: ['https://images.unsplash.com/photo-1541167760496-1628856ab772?auto=format&fit=crop&q=80&w=800'], desc: 'Breezy eatery serving Continental fare.', status: 'Open - Closes 10:30 pm', address: '38, 2, Gokulam Main Rd' },
+  { id: 'R15', title: 'Mysore Koffeeness', area: 'Ramavila Rd', type: 'Cafe', price: '₹1-200', rating: 4.8, reviews: '642', lat: 12.3060, lng: 76.6500, photos: ['https://images.unsplash.com/photo-1521017432531-fbd92072152a?auto=format&fit=crop&q=80&w=800'], desc: 'A quaint cafe with good food and lovely service, inside a restored bungalow.', status: 'Open', address: 'Sadhvidhya marimallappa, school junction' },
+  { id: 'R16', title: 'Depth N Green', area: 'Gokulam', type: 'Cafe', price: '₹200-400', rating: 4.3, reviews: '1.4K', lat: 12.3245, lng: 76.6195, photos: ['https://images.unsplash.com/photo-1497935586351-b67a49e012bf?auto=format&fit=crop&q=80&w=800'], desc: 'Casual cafe for mixed cuisine near Ganpathi Temple.', status: 'Open', address: '228, 3, Gokulam Main Rd' },
+  { id: 'R17', title: 'Cucina Fresca', area: '3rd Cross Road', type: 'Cafe', price: '₹200-400', rating: 4.7, reviews: '584', lat: 12.3300, lng: 76.6300, photos: ['https://images.unsplash.com/photo-1534044301556-911e8dd411a0?auto=format&fit=crop&q=80&w=800'], desc: 'A cozy spot with great food and friendly service.', status: 'Open', address: '209, CH - 18, 3rd Cross Road' },
+  { id: 'R18', title: 'The Old House', area: 'RTO circle', type: 'Vegetarian', price: '₹400-1,200', rating: 4.3, reviews: '10K', lat: 12.3160, lng: 76.6340, photos: ['https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&q=80&w=800'], desc: 'Legendary spot with stunning ambiance and incredible vegetarian food.', status: 'Open', address: '451, Jhansi Rani Lakshmi Bai Rd' },
+  { id: 'R19', title: 'RK Tree House Cafe', area: 'Ring Rd', type: 'Chinese', price: '₹1-200', rating: 4.6, reviews: '195', lat: 12.3320, lng: 76.6600, photos: ['https://images.unsplash.com/photo-1549488344-1f9b8d2bd1f3?auto=format&fit=crop&q=80&w=800'], desc: 'Unique tree-house themed cafe and cinema experience.', status: 'Open', address: 'near Royaloak, Ring Rd' },
+  { id: 'R20', title: 'Sutra bistro', area: 'Kalidasa Rd', type: 'Cafe', price: '₹200-400', rating: 4.3, reviews: '3.9K', lat: 12.3190, lng: 76.6250, photos: ['https://images.unsplash.com/photo-1559329007-40df8a9345d8?auto=format&fit=crop&q=80&w=800'], desc: 'Chic bistro serving an international menu with a relaxed vibe.', status: 'Open', address: 'Kalidasa Rd' }
+];
+
+const MEDICAL = [
+  { id:'M1', title:'Apollo BGS Hospitals', host:'Multi-Specialty', price:15000, lat:12.2950, lng:76.6350, rating:4.9, reviews:'41.6K', type:'Quaternary Care', area:'Adichunchanagiri Rd', photos:['https://images.unsplash.com/photo-1587351021759-3e566b6af7cc?auto=format&fit=crop&q=80&w=800'], amenities:['Emergency', 'ICU'], diets:[], access:['wheelchair', 'lift'], rules:[] },
+  { id:'M2', title:'Narayana Hospital', host:'Cardiac Care', price:12000, lat:12.3350, lng:76.6650, rating:4.9, reviews:'38.3K', type:'General Hospital', area:'Devanur', photos:['https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=800'], amenities:['Dialysis', 'Rehab'], diets:[], access:['wheelchair', 'lift'], rules:[] },
+  { id:'M3', title:'Manipal Hospital Mysore', host:'Robotic Surgery', price:18000, lat:12.3380, lng:76.6500, rating:4.7, reviews:'8.7K', type:'Quaternary Care', area:'Bannimantap', photos:['https://images.unsplash.com/photo-1538108149393-fbbd81895907?auto=format&fit=crop&q=80&w=800'], amenities:['Robotic Surgery'], diets:[], access:['wheelchair', 'lift'], rules:[] },
+  { id:'M4', title:'Ayur Matam Health Village', host:'Ayurveda', price:6500, lat:12.3500, lng:76.6800, rating:4.6, reviews:393, type:'Ayurveda Hospital', area:'Rammanahalli', photos:['https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80&w=800'], amenities:['Marma Chikitsa'], diets:['ayurvedic'], access:['ground_floor'], rules:[] },
+  { id:'M5', title:'Prajna Kuteera Ayurveda', host:'Specialized Clinic', price:4500, lat:12.2900, lng:76.6100, rating:4.5, reviews:72, type:'Ayurveda Clinic', area:'Kergalli', photos:['https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&q=80&w=800'], amenities:['Therapeutic Yoga'], diets:['ayurvedic'], access:['ground_floor'], rules:[] },
+  { id:'M6', title:'DRM Multi Speciality', host:'Cosmetic', price:8500, lat:12.3250, lng:76.6350, rating:4.7, reviews:120, type:'Cosmetic & LASIK', area:'Vontikoppal', photos:['https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&q=80&w=800'], amenities:['Laser Surgery'], diets:[], access:['wheelchair'], rules:[] },
+];
+
+const haversine = (lat1,lon1,lat2,lon2) => {
+  const R=6371, dLat=(lat2-lat1)*Math.PI/180, dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+};
+
+// ─── REUSABLE UI ───────────────────────────────────────────────────────────
+const Btn = ({ children, onClick, variant='primary', cls='', disabled=false, size='md' }) => {
+  const base = 'inline-flex items-center justify-center gap-2 font-bold rounded-2xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed';
+  const sizes = { sm:'px-5 py-2.5 text-sm', md:'px-6 py-3.5 text-sm', lg:'px-8 py-4 text-base' };
+  const vars = {
+    primary: 'bg-brand-primary text-white hover:bg-brand-hover shadow-md hover:shadow-lg ring-1 ring-black/5',
+    accent:  'bg-brand-accent text-white hover:bg-[#A8105D] shadow-md hover:shadow-lg ring-1 ring-black/5',
+    outline: 'border-2 border-neutral-border bg-transparent text-neutral-dark hover:border-brand-primary hover:text-brand-primary',
+    ghost:   'text-neutral-gray hover:text-neutral-dark hover:bg-neutral-muted',
+  };
+  return <button onClick={onClick} disabled={disabled} className={`${base} ${sizes[size]} ${vars[variant]} ${cls}`}>{children}</button>;
+};
+
+const Modal = ({ open, onClose, children, cls='' }) => {
+  useEffect(()=>{ if(open) document.body.style.overflow='hidden'; else document.body.style.overflow=''; return()=>{ document.body.style.overflow=''; }; },[open]);
+  if(!open) return null;
+  return (
+    <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 modal-overlay animate-fade-in" onClick={e=>{ if(e.target===e.currentTarget) onClose(); }}>
+      <div className={`bg-[#F2EFE7] rounded-[2rem] shadow-float w-full animate-scale-in border border-white/50 ${cls}`} dir={document.dir}>{children}</div>
+    </div>
+  );
+};
+
+// ─── LEAFLET MAP WITH LIGHT & CRISP CARTODB ──────────────────────────
+const MapView = ({ stays, restaurants, itemType, landmarks, hoverId, onMarkerClick }) => {
+  const { formatPrice } = useI18n();
+  const ref = useRef(null); 
+  const inst = useRef(null); 
+  const marks = useRef({});
+  const clusterGroup = useRef(null);
+  const tileLayer = useRef(null);
+  
+  useEffect(()=>{
+    if(!inst.current && window.L && ref.current){
+      inst.current = window.L.map(ref.current,{zoomControl:false}).setView([12.31,76.64],13);
+      window.L.control.zoom({position:'bottomright'}).addTo(inst.current);
+    }
+  },[]);
+  
+  useEffect(()=>{
+    if(!inst.current) return;
+    if(tileLayer.current) inst.current.removeLayer(tileLayer.current);
+    const url = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+    tileLayer.current = window.L.tileLayer(url, {
+      attribution: '© OpenStreetMap contributors, © CARTO',
+      className: 'dark-google-map-tiles',
+      subdomains: 'abcd',
+      maxZoom: 20
+    }).addTo(inst.current);
+  },[itemType]);
+  
+  useEffect(()=>{
+    if(!inst.current || !window.L.markerClusterGroup) return;
+
+    // Clear old markers & clusters
+    Object.values(marks.current).forEach(m=>m.remove()); 
+    marks.current = {};
+    if(clusterGroup.current) {
+       inst.current.removeLayer(clusterGroup.current);
+    }
+    
+    // Initialize cluster group with Berry bubble
+    clusterGroup.current = window.L.markerClusterGroup({
+      iconCreateFunction: function(cluster) {
+        return window.L.divIcon({
+          html: '<div class="custom-cluster">+' + cluster.getChildCount() + ' places</div>',
+          className: 'custom-cluster-icon',
+          iconSize: window.L.point(80, 40)
+        });
+      },
+      showCoverageOnHover: false,
+      maxClusterRadius: 40
+    });
+
+    // Add Landmarks
+    landmarks.forEach(lm=>{
+      const el=document.createElement('div'); el.className=`map-landmark-marker ${lm.type==='yoga'?'landmark-yoga':'landmark-hospital'}`;
+      const ic=window.L.divIcon({html:el,className:''}); 
+      marks.current[`lm${lm.id}`]=window.L.marker([lm.lat,lm.lng],{icon:ic,zIndexOffset:100}).addTo(inst.current).bindTooltip(lm.name,{direction:'top',offset:[0,-12]});
+    });
+
+    // Add Stays and Medical
+    stays.forEach(st=>{
+      const isMedical = st.type.toLowerCase().includes('care') || st.type.toLowerCase().includes('hospital') || st.type.toLowerCase().includes('clinic') || st.type.toLowerCase().includes('lasik');
+      const iconHTML = isMedical
+        ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-1.99.9-1.99 2L3 19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-.62 0-1.2.22-1.66.58-.46-.36-1.04-.58-1.66-.58C6.6 2 4.93 3.6 4.93 5.67c0 1.76 1.34 3.22 3.06 3.49.12.82.52 1.54 1.1 2.08L8 12.33 9.42 13.75 10.83 12.33c.73-.73 1.17-1.74 1.17-2.83 0-1.09-.44-2.1-1.17-2.83L9.42 5.25 8 6.67l1.08 1.08C8.5 7.22 8 6.5 8 5.67 8 4.75 8.75 4 9.67 4c.62 0 1.2.33 1.52.88l.81 1.4.81-1.4C13.13 4.33 13.71 4 14.33 4 15.25 4 16 4.75 16 5.67c0 .83-.5 1.55-1.08 2.08L16 6.67 14.58 5.25l-1.41 1.42c-.73.73-1.17 1.74-1.17 2.83 0 1.09.44 2.1 1.17 2.83L14.58 13.75 16 12.33l-1.09-1.09c.58-.54.98-1.26 1.1-2.08 1.72-.27 3.06-1.73 3.06-3.49C19.07 3.6 17.4 2 15.33 2c-.62 0-1.2.22-1.66.58z"/></svg>`; // flower for wellness, plus for medical
+
+      const el=document.createElement('div'); 
+      el.className='map-dining-marker'+(hoverId===st.id?' active':''); 
+      el.innerHTML=`<div class="dining-icon-circle">${iconHTML}</div>${st.rating ? st.rating.toFixed(1) : '4.5'}`;
+      el.onclick = () => onMarkerClick && onMarkerClick(st, 'stay');
+      const ic=window.L.divIcon({html:el,className:''}); 
+      const marker = window.L.marker([st.lat,st.lng],{icon:ic,zIndexOffset:hoverId===st.id?1000:500});
+      marker.bindPopup(`
+        <div class="dining-popup-card">
+          <img src="${st.photos[0]}" />
+          <div class="content">
+            <h4>${st.title}</h4>
+            <div class="meta">
+              <span class="star">★ ${st.rating}</span> <span style="color:#9CA3AF">(${st.reviews}) · ${formatPrice(st.price)}/nt · ${st.type}</span>
+            </div>
+            <div class="status">Host: ${st.host}</div>
+            <p>${st.area}</p>
+          </div>
+        </div>
+      `, { closeButton: false, className: 'custom-dark-popup' });
+      marks.current[`st${st.id}`] = marker;
+      clusterGroup.current.addLayer(marker);
+    });
+    
+    // Add Restaurants
+    // Add Restaurants
+    restaurants.forEach(st=>{
+      const isCafe = st.type.toLowerCase().includes('cafe');
+      const iconHTML = isCafe 
+        ? `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 19h16v2H4zM20 3H4v10c0 2.21 1.79 4 4 4h6c2.21 0 4-1.79 4-4v-3h2c1.11 0 2-.89 2-2V5c0-1.11-.89-2-2-2zm-2 5h-2V5h2v3z"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-7v8h2.5v8H21V2h-5z"/></svg>`;
+      const el=document.createElement('div'); 
+      el.className='map-dining-marker'+(hoverId===st.id?' active':''); 
+      el.innerHTML=`<div class="dining-icon-circle">${iconHTML}</div>${st.rating.toFixed(1)}`;
+      el.onclick = () => onMarkerClick && onMarkerClick(st, 'dining');
+      const ic=window.L.divIcon({html:el,className:''}); 
+      const marker = window.L.marker([st.lat,st.lng],{icon:ic,zIndexOffset:hoverId===st.id?1000:400});
+      marker.bindPopup(`
+        <div class="dining-popup-card">
+          <img src="${st.photos[0]}" />
+          <div class="content">
+            <h4>${st.title}</h4>
+            <div class="meta">
+              <span class="star">★ ${st.rating}</span> <span style="color:#9CA3AF">(${st.reviews}) · ${st.price} · ${st.type}</span>
+            </div>
+            <div class="status">${st.status}</div>
+            <p>${st.desc}</p>
+          </div>
+        </div>
+      `, { closeButton: false, className: 'custom-dark-popup' });
+      
+      marks.current[`res${st.id}`] = marker;
+      clusterGroup.current.addLayer(marker);
+    });
+
+    inst.current.addLayer(clusterGroup.current);
+
+    // Automatic "Fit Bounds"
+    if (stays.length > 0 || restaurants.length > 0) {
+      const layerArr = Object.values(marks.current);
+      if (layerArr.length > 0) {
+        const group = window.L.featureGroup(layerArr);
+        setTimeout(() => {
+          inst.current.fitBounds(group.getBounds(), { padding: [60, 60], maxZoom: 14 });
+        }, 300);
+      }
+    }
+  },[stays, restaurants, itemType, landmarks, formatPrice, onMarkerClick]);
+  
+  useEffect(() => {
+    if(!inst.current) return;
+    Object.keys(marks.current).forEach(key => {
+       const m = marks.current[key];
+       const el = m.getElement();
+       if (el) {
+          const id = key.replace('st','').replace('res','');
+          const elDiv = el.firstChild || el;
+          if (id === hoverId) {
+             elDiv.classList.add('active');
+             m.setZIndexOffset(1000);
+          } else {
+             elDiv.classList.remove('active');
+             m.setZIndexOffset(key.includes('res')?400:500);
+          }
+       }
+    });
+  }, [hoverId]);
+
+  return <div ref={ref} className={`w-full h-full ${itemType==='dining'?'dark-map':'light-map'}`} />;
+};
+
+// ─── LOCALE SELECTION MODAL (LANGUAGE / CURRENCY) ──────────────────────────
+const LocaleModal = ({ open, onClose }) => {
+  const { lang, setLang, curr, setCurr, t } = useI18n();
+  const [tab, setTab] = useState('language');
+  const languages = Object.keys(TRANSLATIONS);
+  const currencies = Object.keys(EXCHANGE_RATES);
+
+  return (
+    <Modal open={open} onClose={onClose} cls="max-w-[800px] h-[80vh] flex flex-col">
+      <div className="flex items-center px-6 py-5 border-b border-neutral-border shrink-0 relative">
+        <button onClick={onClose} className="p-2 rounded-full hover:bg-neutral-muted transition-colors text-neutral-dark"><I.X /></button>
+        <div className="flex-1 flex justify-center gap-10 text-sm font-bold">
+           <button onClick={()=>setTab('language')} className={`pb-5 -mb-5 border-b-2 transition-colors ${tab==='language'?'border-brand-primary text-brand-primary':'border-transparent text-neutral-gray hover:text-neutral-dark'}`}>{t('Language and region')}</button>
+           <button onClick={()=>setTab('currency')} className={`pb-5 -mb-5 border-b-2 transition-colors ${tab==='currency'?'border-brand-primary text-brand-primary':'border-transparent text-neutral-gray hover:text-neutral-dark'}`}>{t('Choose a currency')}</button>
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-8">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+           {tab === 'language' ? (
+              languages.map(l => (
+                <button key={l} onClick={()=>{setLang(l); onClose();}} className={`p-4 rounded-2xl border text-left transition-colors font-semibold ${lang===l?'border-brand-primary bg-brand-primary/5 text-brand-primary shadow-sm':'border-neutral-border bg-white text-neutral-dark hover:border-brand-primary'}`}>
+                  {l}
+                </button>
+              ))
+           ) : (
+              currencies.map(c => (
+                <button key={c} onClick={()=>{setCurr(c); onClose();}} className={`p-4 rounded-2xl border text-left transition-colors flex flex-col items-start ${curr===c?'border-brand-primary bg-brand-primary/5 shadow-sm':'border-neutral-border bg-white hover:border-brand-primary'}`}>
+                  <div className={`font-bold ${curr===c?'text-brand-primary':'text-neutral-dark'}`}>{c}</div>
+                  <div className={`text-xs mt-1 font-medium ${curr===c?'text-brand-primary/80':'text-neutral-gray'}`}>{EXCHANGE_RATES[c].name}</div>
+                </button>
+              ))
+           )}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+// ─── HELP CENTER MODAL ──────────────────────────────────────────────────────
+const HelpModal = ({ open, onClose }) => {
+  const { t } = useI18n();
+  const [chatOpen, setChatOpen] = useState(false);
+
+  useEffect(() => { if(open) setChatOpen(false); }, [open]);
+
+  return (
+    <Modal open={open} onClose={()=>{onClose(); setChatOpen(false);}} cls="max-w-[500px]">
+      <div className="p-8">
+        {!chatOpen ? (
+          <div className="animate-fade-in">
+            <h2 className="text-3xl font-serif font-bold text-neutral-dark mb-2">Help Center</h2>
+            <p className="text-neutral-gray mb-6">How can we assist with your Mysuru journey?</p>
+            
+            <div className="relative mb-8">
+              <span className="absolute left-4 top-3.5 text-neutral-gray"><I.Search/></span>
+              <input type="text" placeholder="Search for answers..." className="w-full pl-12 pr-4 py-3 bg-[#F2EFE7]/50 border border-neutral-border rounded-xl focus:outline-none focus:border-brand-primary font-medium" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 mb-8">
+              {['Booking & Payments', 'Medical Tourism FAQs', 'Contact Host', 'Cancellation Policy'].map(topic => (
+                <button key={topic} className="p-4 border border-neutral-border rounded-xl text-left hover:border-brand-primary hover:shadow-sm transition-all group bg-white">
+                  <h4 className="font-bold text-brand-primary text-sm group-hover:text-brand-accent">{topic}</h4>
+                </button>
+              ))}
+            </div>
+
+            <div className="bg-brand-primary/5 p-5 rounded-2xl flex items-center justify-between border border-brand-primary/10">
+              <div>
+                <h4 className="font-bold text-neutral-dark mb-1">Still need help?</h4>
+                <p className="text-sm text-neutral-gray font-medium">Our local support team is available 24/7.</p>
+              </div>
+              <Btn onClick={()=>setChatOpen(true)} variant="primary" cls="py-2.5 px-5 text-sm shadow-sm">Live Chat</Btn>
+            </div>
+          </div>
+        ) : (
+          <div className="animate-slide-up h-[450px] flex flex-col">
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-neutral-border">
+              <button onClick={()=>setChatOpen(false)} className="p-2 hover:bg-neutral-muted rounded-full text-neutral-gray transition-colors">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div className="w-10 h-10 bg-brand-primary rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm">MS</div>
+              <div>
+                <h3 className="font-bold text-neutral-dark text-sm">MysuruStays Support</h3>
+                <p className="text-xs text-[#059669] font-bold flex items-center gap-1"><span className="w-1.5 h-1.5 bg-[#059669] rounded-full inline-block"></span> Online</p>
+              </div>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto space-y-4 mb-4 pr-2">
+               <div className="bg-[#F2EFE7] p-3.5 rounded-2xl rounded-tl-sm w-[85%] text-sm text-neutral-dark font-medium shadow-sm border border-neutral-border/50">
+                 Namaskara! 🙏 Welcome to MysuruStays. How can I help you arrange your retreat or medical visit today?
+               </div>
+            </div>
+
+            <div className="relative mt-auto">
+              <input type="text" placeholder="Type your message..." className="w-full pr-16 pl-4 py-3 border border-neutral-border rounded-xl focus:outline-none focus:border-brand-primary font-medium bg-white" />
+              <button className="absolute right-2 top-2 p-1.5 text-brand-primary hover:bg-brand-primary/10 rounded-lg font-bold text-sm transition-colors">Send</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+// ─── AUTH MODAL ─────────────────────────────────────────────────────────────
+const AuthModal = ({ open, onClose, onLogin }) => {
+  const { t } = useI18n();
+  const [form, setForm] = useState({ name:'', email:'', phone:'', password:'' });
+  const handleSubmit = () => {
+    onLogin({ name: form.name||'Puneethkumar', email: form.email||'test@email.com', initials:(form.name||'P')[0].toUpperCase() });
+    onClose();
+  };
+  return (
+    <Modal open={open} onClose={onClose} cls="max-w-[480px]">
+      <div className="flex items-center px-6 py-5 border-b border-neutral-border relative">
+        <button onClick={onClose} className="p-2 rounded-full hover:bg-neutral-muted transition-colors"><I.X /></button>
+        <h2 className="flex-1 text-center font-bold text-lg font-serif text-neutral-dark">{t('Log in or sign up')}</h2>
+      </div>
+      <div className="p-8">
+        <h3 className="text-3xl font-serif font-bold text-neutral-dark mb-6">{t('Welcome to MysuruStays')}</h3>
+        <input type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder={t('Email address')} className="w-full p-4 border border-neutral-border rounded-2xl text-sm focus:ring-2 focus:ring-brand-primary mb-5 bg-white shadow-inner"/>
+        <Btn onClick={handleSubmit} cls="w-full mb-6 py-4" variant="primary">{t('Continue')}</Btn>
+        <div className="space-y-3">
+          {[{icon:'G',label:'Continue with Google',bg:'border border-neutral-border bg-white text-neutral-dark hover:border-brand-primary'}].map(s=>(
+            <button key={s.label} onClick={handleSubmit} className={`w-full flex items-center justify-center gap-3 py-4 rounded-2xl text-sm font-bold transition-all shadow-sm ${s.bg}`}>
+              <span className="font-serif italic font-bold text-lg">{s.icon}</span>{s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
+// ─── TOP NAVIGATION & SEARCH WIDGET ─────────────────────────────────────────
+const TopNav = ({ user, role, setRole, view, setView, onAuthOpen, onLogout, onLangOpen, onHelpOpen,
+  searchArea, setSearchArea, searchDates, setSearchDates, searchGuests, setSearchGuests
+}) => {
+  const { t } = useI18n();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSearchTab, setActiveSearchTab] = useState(null);
+  
+  const [adults, setAdults] = useState(1);
+  const [attendants, setAttendants] = useState(0);
+
+  const updateGuests = (newAdults, newAttendants) => {
+    setAdults(newAdults);
+    setAttendants(newAttendants);
+    let str = '';
+    if (newAdults > 0) str += `${newAdults} ${t('Adults')}`;
+    if (newAttendants > 0) str += (str ? ', ' : '') + `${newAttendants} ${t('Medical Attendant')}`;
+    setSearchGuests(str);
+  };
+  
+  const menuRef = useRef(null);
+  const searchRef = useRef(null);
+
+  useEffect(()=>{ 
+    const h=e=>{ 
+      if(menuRef.current&&!menuRef.current.contains(e.target)) setMenuOpen(false); 
+      if(searchRef.current&&!searchRef.current.contains(e.target)) setActiveSearchTab(null);
+    }; 
+    document.addEventListener('mousedown',h); 
+    return()=>document.removeEventListener('mousedown',h); 
+  },[]);
+
+  return (
+    <header className="sticky top-0 z-[900] bg-[#F2EFE7]/90 backdrop-blur-xl border-b border-neutral-border shadow-nav">
+      
+      {/* Demo role banner */}
+      <div className="bg-brand-primary text-white text-[10px] font-bold uppercase tracking-widest px-8 py-2 flex items-center justify-between flex-wrap gap-2">
+        <span className="flex items-center gap-2 font-serif text-sm italic">🌿 Zen Matcha & Bamboo Demo</span>
+        <div className="flex gap-2">
+          {['GUEST','HOST','ADMIN'].map(r=>(
+            <button key={r} onClick={()=>{ setRole(r); setView(r==='GUEST'?'HOME':r==='HOST'?'HOST_DASH':'ADMIN_DASH'); }}
+              className={`px-3 py-1 rounded-full transition-all ${role===r?'bg-white text-brand-primary shadow':'hover:bg-white/20'}`}>
+              {r}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-6 lg:px-10 py-5 flex items-center gap-6">
+        
+        {/* Logo */}
+        <div className="flex items-center gap-2.5 cursor-pointer shrink-0 group" onClick={()=>setView('HOME')}>
+          <div className="w-11 h-11 bg-brand-primary rounded-full flex items-center justify-center text-white font-serif italic font-bold text-2xl shadow-md group-hover:scale-105 transition-transform">M</div>
+          <span className="text-2xl font-serif font-bold text-brand-primary hidden lg:block tracking-tight">Mysuru<span className="text-brand-accent italic font-medium">Stays</span></span>
+        </div>
+
+        {/* Interactive Search Pill */}
+        {role==='GUEST' && view==='HOME' && (
+          <div className="flex-1 flex justify-center relative z-[1000]" ref={searchRef}>
+            <div className={`flex items-center shadow-card border border-neutral-border rounded-full pr-2 pl-2 py-2 bg-white transition-all cursor-pointer max-w-[640px] w-full ${activeSearchTab?'shadow-float ring-4 ring-brand-primary/10 scale-[1.02]':'hover:shadow-float hover:border-brand-primary/30'}`}>
+              
+              <div onClick={()=>setActiveSearchTab('location')} className={`px-6 text-sm whitespace-nowrap cursor-pointer flex-1 text-center border-r border-neutral-border hover:bg-neutral-muted rounded-full py-2 transition-colors ${activeSearchTab==='location'?'bg-neutral-muted font-bold text-brand-primary shadow-inner':'text-neutral-dark font-bold'}`}>
+                {searchArea ? t(searchArea) : t('Mysuru')}
+              </div>
+              
+              <div onClick={()=>setActiveSearchTab('dates')} className={`px-6 text-sm whitespace-nowrap cursor-pointer flex-1 text-center border-r border-neutral-border hover:bg-neutral-muted rounded-full py-2 hidden md:block transition-colors ${activeSearchTab==='dates'?'bg-neutral-muted font-bold text-brand-primary shadow-inner':'text-neutral-dark font-medium'}`}>
+                {searchDates ? t(searchDates) : t('Any week')}
+              </div>
+              
+              <div onClick={()=>setActiveSearchTab('guests')} className={`px-6 text-sm whitespace-nowrap cursor-pointer flex-1 text-center hover:bg-neutral-muted rounded-full py-2 hidden md:block transition-colors ${activeSearchTab==='guests'?'bg-neutral-muted font-bold text-brand-primary shadow-inner':'text-neutral-gray font-medium'}`}>
+                {searchGuests || t('Add guests')}
+              </div>
+              
+              <div onClick={()=>{ setActiveSearchTab(null); if(!searchGuests) updateGuests(adults, attendants); }} 
+                className="bg-brand-primary hover:bg-brand-hover transition-colors text-white p-3 rounded-full flex items-center justify-center shrink-0 ml-2 shadow-md">
+                <I.Search />
+              </div>
+            </div>
+
+            {/* Expanding Search Dropdown Panel */}
+            {activeSearchTab && (
+              <div className="absolute top-full mt-6 left-1/2 -translate-x-1/2 w-[90vw] max-w-[560px] bg-white rounded-[2rem] shadow-float border border-neutral-border p-8 animate-slide-down">
+                
+                {activeSearchTab === 'location' && (
+                  <div>
+                    <h3 className="font-serif font-bold text-brand-primary mb-5 text-2xl">{t('Search by Area')}</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                      {['All of Mysuru', 'Gokulam', 'Central Mysuru', 'Nazarbad', 'Agrahara', 'Chamrajpura', 'Vijayanagar'].map(a => (
+                        <button key={a} onClick={()=>{setSearchArea(a==='All of Mysuru'?'':a); setActiveSearchTab('dates');}} 
+                          className={`p-4 text-left rounded-2xl border text-sm transition-all flex items-center gap-3 font-semibold ${searchArea===a || (!searchArea && a==='All of Mysuru') ? 'border-brand-primary bg-brand-primary/5 text-brand-primary shadow-inner ring-1 ring-brand-primary/20' : 'border-neutral-border hover:border-brand-primary bg-white shadow-sm'}`}>
+                          <I.MapPin/> {t(a)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {activeSearchTab === 'dates' && (
+                  <div>
+                    <h3 className="font-serif font-bold text-brand-primary mb-5 text-2xl">{t('Select Dates')}</h3>
+                    
+                    <div className="flex gap-3 mb-6">
+                       <button onClick={()=>{setSearchDates('Weekend'); setActiveSearchTab('guests');}} className="px-5 py-2.5 rounded-full border border-neutral-border text-sm font-bold hover:border-brand-primary hover:text-brand-primary transition-colors bg-white shadow-sm">{t('Weekend')}</button>
+                       <button onClick={()=>{setSearchDates('Month'); setActiveSearchTab('guests');}} className="px-5 py-2.5 rounded-full border border-neutral-border text-sm font-bold hover:border-brand-primary hover:text-brand-primary transition-colors bg-white shadow-sm">{t('Month')}</button>
+                    </div>
+
+                    <div className="bg-white border border-neutral-border rounded-2xl p-5 mb-5 shadow-sm">
+                      <div className="flex justify-between items-center mb-5 px-2">
+                        <button className="p-2 hover:bg-neutral-muted rounded-full text-neutral-gray"><I.X/></button>
+                        <span className="font-bold text-neutral-dark font-serif text-lg">June 2026</span>
+                        <button className="p-2 hover:bg-neutral-muted rounded-full text-neutral-gray"><I.Check/></button>
+                      </div>
+                      <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-neutral-gray mb-3 uppercase tracking-wider">
+                        {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=><div key={d}>{d}</div>)}
+                      </div>
+                      <div className="grid grid-cols-7 gap-2 text-center text-sm font-semibold">
+                        {Array(30).fill(0).map((_,i)=>{
+                          const day = i+1;
+                          const isSel = day>=15 && day<=20;
+                          const isStart = day===15;
+                          const isEnd = day===20;
+                          return (
+                            <button key={day} onClick={()=>{setSearchDates('15-20 Jun'); setActiveSearchTab('guests');}}
+                              className={`p-2.5 rounded-full hover:bg-neutral-muted transition-colors ${isSel?'bg-brand-primary text-white font-bold hover:bg-brand-hover':''} ${isStart||isEnd?'ring-2 ring-brand-gold ring-offset-2 ring-offset-white':''}`}>
+                              {day}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSearchTab === 'guests' && (
+                  <div>
+                    <h3 className="font-serif font-bold text-brand-primary mb-6 text-2xl">{t('Guests')}</h3>
+                    <div className="space-y-6 mb-8">
+                      <div className="flex justify-between items-center pb-6 border-b border-neutral-border">
+                        <div><p className="font-bold text-neutral-dark text-lg">{t('Adults')}</p><p className="text-xs text-neutral-gray mt-1 font-medium">{t('Ages 13 or above')}</p></div>
+                        <div className="flex items-center gap-5">
+                          <button onClick={() => updateGuests(Math.max(0, adults - 1), attendants)} className={`w-10 h-10 rounded-full border-2 border-neutral-border bg-white flex items-center justify-center hover:border-brand-primary text-xl transition-colors ${adults===0?'opacity-30 cursor-not-allowed':''}`}>-</button>
+                          <span className="font-bold text-lg w-5 text-center text-neutral-dark">{adults}</span>
+                          <button onClick={() => updateGuests(adults + 1, attendants)} className="w-10 h-10 rounded-full border-2 border-neutral-border bg-white flex items-center justify-center hover:border-brand-primary text-xl transition-colors">+</button>
+                        </div>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <div><p className="font-bold text-neutral-dark text-lg">{t('Medical Attendant')}</p><p className="text-xs text-neutral-gray mt-1 font-medium">{t('If required for care')}</p></div>
+                        <div className="flex items-center gap-5">
+                          <button onClick={() => updateGuests(adults, Math.max(0, attendants - 1))} className={`w-10 h-10 rounded-full border-2 border-neutral-border bg-white flex items-center justify-center hover:border-brand-primary text-xl transition-colors ${attendants===0?'opacity-30 cursor-not-allowed':''}`}>-</button>
+                          <span className="font-bold text-lg w-5 text-center text-neutral-dark">{attendants}</span>
+                          <button onClick={() => updateGuests(adults, attendants + 1)} className="w-10 h-10 rounded-full border-2 border-neutral-border bg-white flex items-center justify-center hover:border-brand-primary text-xl transition-colors">+</button>
+                        </div>
+                      </div>
+                    </div>
+                    <Btn onClick={()=>{ setActiveSearchTab(null); if(!searchGuests) updateGuests(adults, attendants); }} cls="w-full py-4 text-lg" variant="primary"><I.Search/> {t('Search Stays')}</Btn>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Right side controls */}
+        <div className="ml-auto flex items-center gap-3 shrink-0">
+          <button onClick={()=>setView('BECOME_HOST')} className="hidden md:block text-sm font-bold text-neutral-dark hover:bg-neutral-muted px-5 py-2.5 rounded-full transition-colors whitespace-nowrap">
+            {t('Become a host')}
+          </button>
+          
+          <button onClick={onLangOpen} className="p-2.5 rounded-full hover:bg-neutral-muted transition-colors text-neutral-dark hidden sm:block">
+            <I.Globe />
+          </button>
+
+          <button onClick={onHelpOpen} className="p-2.5 rounded-full hover:bg-neutral-muted transition-colors text-neutral-dark hidden sm:block">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          </button>
+
+          <div className="relative" ref={menuRef}>
+            <button onClick={()=>setMenuOpen(o=>!o)}
+              className="flex items-center gap-3 border border-neutral-border rounded-full p-2 ltr:pr-3 rtl:pl-3 bg-white hover:shadow-md transition-shadow">
+              <span className="pl-2 text-neutral-dark"><I.Menu /></span>
+              <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shadow-sm ${user?'bg-brand-primary text-white':'bg-neutral-dark text-white'}`}>
+                {user ? user.initials : <I.User />}
+              </div>
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-3 w-64 bg-white rounded-2xl shadow-float border border-neutral-border overflow-hidden animate-slide-down z-[999] rtl:left-0 rtl:right-auto py-2 text-left">
+                {!user ? (
+                  <>
+                    <div className="px-5 py-3 hover:bg-neutral-muted cursor-pointer font-bold text-sm text-neutral-dark" onClick={()=>{ onAuthOpen(); setMenuOpen(false); }}>{t('Log in')}</div>
+                    <div className="px-5 py-3 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{ onAuthOpen(); setMenuOpen(false); }}>{t('Sign up')}</div>
+                    <div className="h-px bg-neutral-border my-1"></div>
+                    <div className="px-5 py-3 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{ setView('BECOME_HOST'); setMenuOpen(false); }}>{t('MysuruStay your home')}</div>
+                    <div className="px-5 py-3 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{ onHelpOpen(); setMenuOpen(false); }}>{t('Help Centre')}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="px-5 py-4 border-b border-neutral-border">
+                      <p className="font-bold text-base text-neutral-dark font-serif">{user.name}</p>
+                      <p className="text-xs text-neutral-gray font-medium mt-0.5">{user.email}</p>
+                    </div>
+                    <div className="py-2 border-b border-neutral-border">
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-bold text-neutral-dark" onClick={()=>{setView('PROFILE'); setMenuOpen(false);}}>{t('Profile')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setView('WISHLISTS'); setMenuOpen(false);}}>{t('Wishlists')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setView('TRIPS'); setMenuOpen(false);}}>{t('Trips')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setView('MESSAGES'); setMenuOpen(false);}}>{t('Messages')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setMenuOpen(false);}}>{t('Notifications')}</div>
+                    </div>
+                    <div className="py-2 border-b border-neutral-border">
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setMenuOpen(false);}}>{t('Account settings')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{onLangOpen(); setMenuOpen(false);}}>{t('Languages & currency')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{onHelpOpen(); setMenuOpen(false);}}>{t('Help Centre')}</div>
+                    </div>
+                    <div className="py-2 border-b border-neutral-border">
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setView('BECOME_HOST'); setMenuOpen(false);}}>{t('Become a host')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setMenuOpen(false);}}>{t('Refer a host')}</div>
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-medium text-neutral-dark" onClick={()=>{setMenuOpen(false);}}>{t('Find a co-host')}</div>
+                    </div>
+                    <div className="py-2">
+                      <div className="px-5 py-2.5 hover:bg-neutral-muted cursor-pointer text-sm font-bold text-brand-primary" onClick={()=>{ onLogout(); setMenuOpen(false); }}>{t('Log out')}</div>
+                    </div>
+                  </>
+                )}
+
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+};
+
+// ─── GUEST HOME ─────────────────────────────────────────────────────────────
+const GuestHome = ({ setView, setSelectedItem, searchArea, wishlist, toggleWishlist }) => {
+  const { t, formatPrice } = useI18n();
+  const [persona, setPersona] = useState('yoga');
+  const [hoverId, setHoverId] = useState(null);
+  const [selectedDining, setSelectedDining] = useState(null);
+  
+  const isDark = persona === 'dining';
+  const activeLM = isDark ? [] : LANDMARKS.filter(l=>l.type===persona||l.type==='transit');
+  
+  const listItems = useMemo(() => {
+    let base = persona === 'dining' ? RESTAURANTS : (persona === 'medical' ? MEDICAL : STAYS);
+    if (searchArea && searchArea !== 'All of Mysuru') {
+      base = base.filter(item => item.area === searchArea || item.area.includes(searchArea));
+    }
+    return base;
+  }, [persona, searchArea]);
+
+  const mapItems = useMemo(() => {
+    let base = persona === 'dining' ? RESTAURANTS : (persona === 'medical' ? MEDICAL : STAYS);
+    return searchArea && searchArea !== 'All of Mysuru' ? base.filter(s => s.area.includes(searchArea)) : base;
+  }, [persona, searchArea]);
+
+  return (
+    <div className={`flex h-[calc(100vh-88px)] relative overflow-hidden p-3 gap-3 ${isDark ? 'bg-[#1F1B1D]' : 'bg-[#EAE5D9]'}`}>
+      
+      {/* Left listing panel - Alabaster Theme */}
+      <div className={`w-full ${isDark ? 'md:w-[480px] bg-[#1F1B1D]/95' : 'md:w-[500px] bg-[#F2EFE7]/95'} backdrop-blur-3xl shadow-float rounded-[2rem] flex flex-col h-full overflow-hidden relative z-20 shrink-0 border ${isDark?'border-white/5':'border-white/60'}`}>
+        
+        <div className={`px-8 py-6 shrink-0 ${isDark ? 'border-b border-white/5' : 'bg-transparent border-b border-neutral-border'} relative z-30`}>
+          <h2 className={`text-4xl font-serif font-bold mb-5 tracking-tight ${isDark ? 'text-white' : 'text-brand-primary'}`}>{t('What brings you to Mysuru?')}</h2>
+          
+          <div className="flex gap-3 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+            <button onClick={()=>{setPersona('yoga'); setSelectedDining(null);}} 
+              className={`px-5 py-3 shrink-0 rounded-2xl font-bold text-sm transition-all shadow-sm ${persona==='yoga'?'bg-brand-primary text-white ring-2 ring-brand-primary/20 ring-offset-2 ring-offset-[#F2EFE7]':isDark?'bg-[#3A3836] text-[#A6A29E] hover:bg-[#4A4745]':'bg-white text-neutral-gray border border-neutral-border hover:border-brand-primary'}`}>{t('🧘 Yoga & Wellness')}
+            </button>
+            <button onClick={()=>{setPersona('medical'); setSelectedDining(null);}} 
+              className={`px-5 py-3 shrink-0 rounded-2xl font-bold text-sm transition-all shadow-sm ${persona==='medical'?'bg-brand-primary text-white ring-2 ring-brand-primary/30 ring-offset-2 ring-offset-[#F2EFE7]':isDark?'bg-[#3A3836] text-[#A6A29E] hover:bg-[#4A4745]':'bg-white text-neutral-gray border border-neutral-border hover:border-brand-primary'}`}>{t('🏥 Medical Tourism')}
+            </button>
+            <button onClick={()=>{setPersona('dining');}} 
+              className={`px-5 py-3 shrink-0 rounded-2xl font-bold text-sm transition-all shadow-sm ${persona==='dining'?'bg-[#F59E0B] text-white ring-2 ring-[#F59E0B]/30 ring-offset-2 ring-offset-[#1F1B1D]':'bg-white text-neutral-gray border border-neutral-border hover:border-[#F59E0B]'}`}>{t('🍽️ Dining & Cafes')}
+            </button>
+          </div>
+          
+          {!isDark && (
+            <div className="flex items-center gap-3 flex-wrap animate-fade-in">
+              <span className="text-[11px] font-bold text-brand-gold uppercase tracking-widest">{t('Curated Needs:')}</span>
+              {['Sattvic Diet','Wheelchair Access','Silent Hours','Attendant Bed'].map(n=>(
+                <button key={n} className="text-xs px-4 py-2 bg-white backdrop-blur-md border border-neutral-border shadow-sm rounded-full hover:border-brand-accent transition-colors text-brand-primary font-semibold">{t(n) || n}</button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className={`flex-1 overflow-y-auto ${isDark ? 'p-4' : 'p-6'}`}>
+          {!isDark && (
+            <p className="text-sm text-neutral-gray mb-4 font-medium px-2">
+              <span className="font-bold text-brand-primary">{listItems.length} {t('curated stays')}</span> {t('found in')} {searchArea ? t(searchArea) : t('Mysuru')}
+            </p>
+          )}
+          <div className={isDark ? 'space-y-2' : 'grid grid-cols-1 gap-6'}>
+            {listItems.map(item=>{
+              
+              if (isDark) {
+                return (
+                  <div key={item.id} className={`flex gap-5 p-4 rounded-2xl cursor-pointer transition-all border ${selectedDining?.id===item.id?'bg-[#3A3836] border-white/10 shadow-lg':'border-transparent hover:bg-[#3A3836]/50'}`}
+                    onMouseEnter={()=>setHoverId(item.id)} onMouseLeave={()=>setHoverId(null)}
+                    onClick={()=>setSelectedDining(item)}>
+                    <div className="w-24 h-24 shrink-0 rounded-xl overflow-hidden bg-black/50">
+                      <img src={item.photos[0]} className="w-full h-full object-cover" loading="lazy"/>
+                    </div>
+                    <div className="flex-1 min-w-0 flex flex-col justify-center">
+                      <h3 className="font-serif font-bold text-xl text-white line-clamp-1">{item.title}</h3>
+                      <p className="text-neutral-gray text-sm truncate font-medium">{t(item.type)} · <span className="text-brand-gold">{formatPrice(item.price)}</span></p>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                // PURE WHITE CARD
+                <div key={item.id} className="group cursor-pointer flex flex-col h-full bg-white p-4 rounded-3xl shadow-card hover:shadow-float ring-1 ring-black/[0.03] hover:-translate-y-1 transition-all duration-300" onMouseEnter={()=>setHoverId(item.id)} onMouseLeave={()=>setHoverId(null)}
+                  onClick={()=>{ setSelectedItem(item); setView('DETAIL'); }}>
+                  <div className="aspect-[4/3] rounded-[1.25rem] overflow-hidden mb-4 relative bg-neutral-muted">
+                    <img src={item.photos[0]} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" loading="lazy"/>
+                    <button onClick={(e)=>{e.stopPropagation(); toggleWishlist(item);}} className={`absolute top-4 right-4 hover:scale-110 transition-all drop-shadow-md z-10 ${wishlist.some(w=>w.id===item.id) ? 'text-[#EF4444] fill-[#EF4444]' : 'text-white hover:text-brand-accent'}`}><I.Heart /></button>
+                    <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-md text-brand-primary text-[10px] uppercase tracking-widest font-bold px-3 py-1.5 rounded-full shadow-sm">Mysuru Favorite</div>
+                  </div>
+                  
+                  <div className="flex items-start justify-between gap-2 mb-1 px-1">
+                    <h3 className="font-serif font-bold text-2xl text-neutral-dark line-clamp-1 flex-1">{item.title}</h3>
+                    <div className="flex items-center gap-1 text-sm font-bold text-brand-primary shrink-0"><span className="text-brand-gold"><I.Star /></span> {item.rating}</div>
+                  </div>
+                  
+                  <p className="text-sm text-neutral-gray mb-3 font-medium px-1">{t(item.type)} · <span className="text-brand-accent">{t(item.area)}</span></p>
+                  
+                  <div className="flex gap-1.5 mb-5 flex-wrap px-1">
+                    {item.diets.map(d=><span key={d} className="bg-brand-primary/10 text-brand-primary text-[10px] font-bold px-2.5 py-1 rounded-md uppercase tracking-wider">{t(d) || d}</span>)}
+                  </div>
+                  
+                    <div className="mt-auto pt-4 border-t border-neutral-border px-1">
+                      <p className="text-xl"><span className="font-bold text-neutral-dark">{formatPrice(item.price)}</span> <span className="text-neutral-gray text-sm font-medium">/ {t('night')}</span></p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {/* Inject SiteFooter at the bottom of the list view */}
+            <div className="mt-12">
+              <SiteFooter />
+            </div>
+          </div>
+        </div>
+
+      {/* Map Background Wrapper */}
+      <div className={`hidden md:block flex-1 relative z-10 rounded-[2rem] overflow-hidden shadow-inner border ${isDark?'border-[#3A3836]':'border-black/5'}`}>
+        <MapView 
+          stays={persona === 'dining' ? [] : mapItems} 
+          restaurants={persona === 'dining' ? mapItems : []} 
+          itemType={persona} 
+          landmarks={activeLM} 
+          hoverId={hoverId || selectedDining?.id}
+          onMarkerClick={(item, type) => {
+             if(type === 'dining') { setPersona('dining'); setSelectedDining(item); }
+             if(type === 'stay') { setSelectedItem(item); setView('DETAIL'); }
+          }}
+        />
+      </div>
+
+    </div>
+  );
+};
+
+// ─── GUEST DETAIL (BOOKING FLOW) ──────────────────────────────────────────
+const BookingModal = ({ open, onClose, amount, item, onSuccess }) => {
+  const { formatPrice } = useI18n();
+  const [status, setStatus] = useState('review'); // review, scan, loading, success
+
+  useEffect(() => { if(open) setStatus('review'); }, [open]);
+  
+  const basePrice = typeof amount === 'number' ? amount : parseInt(amount.replace(/[^0-9]/g, '')) || 2000;
+  const nights = 3;
+  const subtotal = basePrice * nights;
+  const cleaning = 500;
+  const service = Math.round(subtotal * 0.12);
+  const total = subtotal + cleaning + service;
+
+  return (
+    <Modal open={open} onClose={onClose} cls="max-w-[500px]">
+      <div className="p-8 flex flex-col items-center">
+        {status === 'review' && (
+          <div className="animate-fade-in w-full">
+            <h2 className="text-3xl font-serif font-bold text-neutral-dark mb-6">Review your trip</h2>
+            <div className="flex gap-4 border-b border-neutral-border pb-6 mb-6">
+               <img src={item?.photos?.[0]} className="w-24 h-24 rounded-2xl object-cover shadow-sm" />
+               <div className="flex flex-col justify-center">
+                  <h4 className="font-bold text-neutral-dark text-lg">{item?.title}</h4>
+                  <p className="text-sm text-neutral-gray">{item?.type} in {item?.area}</p>
+                  <div className="text-xs font-bold mt-1 text-[#FCD34D]">★ {item?.rating} ({item?.reviews} reviews)</div>
+               </div>
+            </div>
+            
+            <h3 className="font-bold text-lg mb-4">Price details</h3>
+            <div className="space-y-3 text-sm text-neutral-dark mb-6">
+               <div className="flex justify-between">
+                 <span>{formatPrice(basePrice)} x {nights} nights</span>
+                 <span>{formatPrice(subtotal)}</span>
+               </div>
+               <div className="flex justify-between">
+                 <span className="underline decoration-neutral-border">Cleaning fee</span>
+                 <span>{formatPrice(cleaning)}</span>
+               </div>
+               <div className="flex justify-between">
+                 <span className="underline decoration-neutral-border">MysuruStays service fee</span>
+                 <span>{formatPrice(service)}</span>
+               </div>
+            </div>
+            <div className="flex justify-between font-bold text-lg pt-4 border-t border-neutral-border mb-8">
+               <span>Total (INR)</span>
+               <span>{formatPrice(total)}</span>
+            </div>
+            
+            <Btn onClick={() => setStatus('scan')} cls="w-full py-4 text-lg shadow-md" variant="primary">Confirm and Pay</Btn>
+          </div>
+        )}
+
+        {status === 'scan' && (
+          <div className="animate-fade-in w-full text-center">
+            <h3 className="text-2xl font-serif font-bold text-neutral-dark mb-2">Scan to Pay</h3>
+            <p className="text-neutral-gray font-medium mb-6">Pay {formatPrice(total)} to confirm booking</p>
+            
+            <div className="w-56 h-56 mx-auto bg-white border-2 border-brand-primary rounded-xl p-3 shadow-lg mb-8 relative flex items-center justify-center">
+              <div className="w-full h-full bg-[url('https://upload.wikimedia.org/wikipedia/commons/d/d0/QR_code_for_mobile_English_Wikipedia.svg')] bg-contain bg-no-repeat bg-center opacity-80"></div>
+              <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-brand-primary rounded-tl-lg"></div>
+              <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-brand-primary rounded-tr-lg"></div>
+              <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-brand-primary rounded-bl-lg"></div>
+              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-brand-primary rounded-br-lg"></div>
+            </div>
+            
+            <Btn onClick={() => {
+              setStatus('loading');
+              setTimeout(() => setStatus('success'), 2000);
+            }} cls="w-full py-4 text-base shadow-md" variant="primary">Simulate Scan (Demo)</Btn>
+          </div>
+        )}
+
+        {status === 'loading' && (
+          <div className="animate-fade-in py-12 w-full flex flex-col items-center">
+            <div className="w-14 h-14 border-4 border-neutral-border border-t-brand-primary rounded-full animate-spin mb-6"></div>
+            <h3 className="text-xl font-bold text-neutral-dark mb-2">Verifying Payment...</h3>
+            <p className="text-neutral-gray text-sm">Please wait while we securely confirm with your bank.</p>
+          </div>
+        )}
+
+        {status === 'success' && (
+          <div className="animate-scale-in py-8 w-full flex flex-col items-center text-center">
+            <div className="w-24 h-24 bg-[#059669] rounded-full flex items-center justify-center text-white mb-6 shadow-lg ring-8 ring-[#059669]/20">
+              <I.Check />
+            </div>
+            <h3 className="text-2xl font-serif font-bold text-neutral-dark mb-2">Payment Verified!</h3>
+            <p className="text-[#059669] font-bold mb-8">Money successfully received. Your booking is confirmed.</p>
+            <Btn onClick={() => { onClose(); onSuccess(); }} cls="w-full py-4" variant="outline">View Booking Details</Btn>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+};
+
+const GuestDetail = ({ setView, item, wishlist, toggleWishlist }) => {
+  const { t, formatPrice } = useI18n();
+  const [showPayment, setShowPayment] = useState(false);
+  const [isBooked, setIsBooked] = useState(false);
+
+  // Fallback if refreshed
+  if (!item) {
+    item = STAYS[0];
+  }
+
+  const typeStr = (item.type || 'retreat').toLowerCase();
+  const isDining = typeStr.includes('cafe') || typeStr.includes('restaurant') || typeStr.includes('bakery') || typeStr.includes('vegetarian');
+  const isMedical = typeStr.includes('care') || typeStr.includes('hospital') || typeStr.includes('clinic');
+  const isSaved = wishlist.some(w=>w.id===item.id);
+
+  return (
+    <div className="flex h-[calc(100vh-88px)] relative overflow-hidden p-3 gap-3 bg-neutral-dark">
+      <div className="w-full md:w-[480px] h-full bg-neutral-dark text-white flex flex-col overflow-y-auto shrink-0 relative z-20 shadow-float border-r border-white/5 animate-slide-in-left rounded-[2rem]">
+      
+      {/* Top Banner & Back */}
+      <div className="relative h-[240px] shrink-0">
+        <img src={item.photos[0]} className="w-full h-full object-cover" />
+        <div className="absolute top-0 left-0 w-full h-24 bg-gradient-to-b from-black/80 to-transparent flex items-start justify-between p-4">
+           <button onClick={()=>setView('HOME')} className="w-10 h-10 bg-black/50 hover:bg-black/80 backdrop-blur-md rounded-full flex items-center justify-center text-white transition-all shadow-lg ring-1 ring-white/20">
+             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+           </button>
+           <button onClick={()=>toggleWishlist(item)} className={`w-10 h-10 bg-black/50 hover:bg-black/80 backdrop-blur-md rounded-full flex items-center justify-center transition-all shadow-lg ring-1 ring-white/20 ${isSaved ? 'text-[#EF4444] fill-[#EF4444]' : 'text-white'}`}>
+             <I.Heart />
+           </button>
+        </div>
+      </div>
+
+      <div className="p-6 pb-20">
+        {/* Title and Rating */}
+        <h1 className="text-3xl font-serif font-bold text-white mb-2">{item.title}</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-[#A6A29E] mb-6">
+          <span className="text-[#FCD34D] font-bold">★ {item.rating || '4.5'}</span>
+          <span>({item.reviews || '120'})</span>
+          <span>·</span>
+          <span>{isDining ? item.price : formatPrice(item.price) + '/nt'}</span>
+          <span>·</span>
+          <span>{item.type}</span>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6 border-b border-[#3A3836] pb-4 overflow-x-auto scrollbar-hide">
+           <button className="px-4 py-1.5 bg-[#60A5FA]/10 text-[#60A5FA] rounded-full text-sm font-bold border border-[#60A5FA]/20">Overview</button>
+           {isDining && <button className="px-4 py-1.5 text-[#A6A29E] hover:bg-[#3A3836] rounded-full text-sm font-bold transition-colors">Menu</button>}
+           <button className="px-4 py-1.5 text-[#A6A29E] hover:bg-[#3A3836] rounded-full text-sm font-bold transition-colors">Reviews</button>
+           <button className="px-4 py-1.5 text-[#A6A29E] hover:bg-[#3A3836] rounded-full text-sm font-bold transition-colors">Photos</button>
+        </div>
+
+        {/* Action Buttons (Google Maps Style) */}
+        <div className="flex gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+          <button className="flex-1 min-w-[80px] flex flex-col items-center justify-center gap-2 bg-[#3A3836] hover:bg-[#4A4745] p-3 rounded-2xl transition-all shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            <span className="text-xs font-bold text-[#60A5FA]">Directions</span>
+          </button>
+          <button className="flex-1 min-w-[80px] flex flex-col items-center justify-center gap-2 bg-[#3A3836] hover:bg-[#4A4745] p-3 rounded-2xl transition-all shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+            <span className="text-xs font-bold text-[#FCD34D]">Save</span>
+          </button>
+          <button className="flex-1 min-w-[80px] flex flex-col items-center justify-center gap-2 bg-[#3A3836] hover:bg-[#4A4745] p-3 rounded-2xl transition-all shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            <span className="text-xs font-bold">Share</span>
+          </button>
+          <button className="flex-1 min-w-[80px] flex flex-col items-center justify-center gap-2 bg-[#3A3836] hover:bg-[#4A4745] p-3 rounded-2xl transition-all shadow-sm">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            <span className="text-xs font-bold">Call</span>
+          </button>
+        </div>
+
+        {/* Info List */}
+        <div className="space-y-5 mb-8">
+           <div className="flex items-center gap-4 text-sm text-[#A6A29E]">
+             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+             <span className="text-[#10B981] font-bold">{item.status || 'Open'}</span>
+           </div>
+           <div className="flex items-start gap-4 text-sm text-[#A6A29E]">
+             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+             <span className="leading-tight">{item.address || (item.area + ', Mysuru, Karnataka 570001')}</span>
+           </div>
+           {isDining && (
+             <div className="flex items-center gap-4 text-sm text-[#A6A29E]">
+               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M18 8h1a4 4 0 0 1 0 8h-1"></path><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></svg>
+               <span className="font-bold underline decoration-[#3A3836] underline-offset-4 cursor-pointer hover:text-white transition-colors">View Menu</span>
+             </div>
+           )}
+           <div className="flex items-start gap-4 text-sm text-[#A6A29E]">
+             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+             <span className="leading-relaxed">{item.desc || `Experience premium ${(item.type || 'wellness').toLowerCase()} services in the heart of Mysuru.`}</span>
+           </div>
+        </div>
+
+        {/* Reviews Snapshot */}
+        <div className="mb-8 border-t border-[#3A3836] pt-6">
+           <h3 className="text-lg font-bold text-white mb-4">Guest reviews</h3>
+           <div className="space-y-4">
+             <div className="bg-[#2A2726] p-4 rounded-2xl border border-[#3A3836]">
+                <div className="flex items-center gap-3 mb-2">
+                   <div className="w-8 h-8 bg-brand-primary rounded-full flex items-center justify-center text-white font-bold text-xs">AM</div>
+                   <div>
+                     <p className="text-sm font-bold text-white">Ananya M.</p>
+                     <p className="text-xs text-[#A6A29E]">2 weeks ago</p>
+                   </div>
+                </div>
+                <p className="text-sm text-[#A6A29E]">"Absolutely wonderful experience. The ambiance is so serene, highly recommended for anyone visiting Mysuru!"</p>
+             </div>
+             <div className="bg-[#2A2726] p-4 rounded-2xl border border-[#3A3836]">
+                <div className="flex items-center gap-3 mb-2">
+                   <div className="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white font-bold text-xs">RK</div>
+                   <div>
+                     <p className="text-sm font-bold text-white">Rahul K.</p>
+                     <p className="text-xs text-[#A6A29E]">Last month</p>
+                   </div>
+                </div>
+                <p className="text-sm text-[#A6A29E]">"The staff was incredibly accommodating and the facilities were spotless. I will definitely be coming back."</p>
+             </div>
+           </div>
+           <button className="w-full mt-4 py-3 rounded-xl border border-white/20 text-white font-bold text-sm hover:bg-white/10 transition-colors">Show all {item.reviews} reviews</button>
+        </div>
+
+        {/* Main Action Button */}
+        <div className="border-t border-[#3A3836] pt-6">
+           <BookingModal open={showPayment} onClose={()=>setShowPayment(false)} amount={item.price} item={item} onSuccess={()=>setIsBooked(true)} />
+           {isBooked ? (
+             <div className="bg-[#059669]/10 text-[#059669] border border-[#059669]/20 p-4 rounded-2xl text-center shadow-sm">
+               <h4 className="font-bold mb-1">Confirmed!</h4>
+               <p className="text-xs font-medium">Your request has been secured.</p>
+             </div>
+           ) : (
+             <button onClick={()=>setShowPayment(true)} className="w-full bg-brand-primary hover:bg-brand-hover text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-brand-primary/20 flex items-center justify-center gap-2">
+               {isDining ? 'Reserve a Table' : 'Book this ' + item.type}
+             </button>
+           )}
+        </div>
+        
+      </div>
+      </div>
+      
+      {/* Map Background for GuestDetail */}
+      <div className="hidden md:block flex-1 relative z-10 rounded-[2rem] overflow-hidden shadow-inner border border-white/5 bg-[#231F20] ml-3">
+        <MapView 
+          stays={isDining ? [] : [item]} 
+          restaurants={isDining ? [item] : []} 
+          itemType={isDining ? 'dining' : 'yoga'} 
+          landmarks={[]} 
+          hoverId={item.id}
+        />
+      </div>
+    </div>
+  );
+};
+
+// ─── SECONDARY VIEWS ────────────────────────────────────────────────────────
+const WishlistsView = ({ setView, wishlist, toggleWishlist, setSelectedItem }) => {
+  const { t, formatPrice } = useI18n();
+  return (
+  <div className="w-full h-full overflow-y-auto bg-neutral-light">
+    <div className="max-w-7xl mx-auto py-20 px-6 animate-fade-in min-h-[70vh]">
+      <h1 className="text-4xl font-serif font-bold text-neutral-dark mb-6">Wishlists</h1>
+      
+      {wishlist.length === 0 ? (
+        <div className="text-neutral-gray text-lg p-12 rounded-3xl border border-neutral-border shadow-sm bg-white">No wishlists created yet. <button onClick={()=>setView('HOME')} className="text-brand-primary underline font-bold hover:text-brand-accent transition-colors">Explore stays</button></div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {wishlist.map(item => (
+                <div key={item.id} className="group cursor-pointer flex flex-col h-full bg-white p-4 rounded-3xl shadow-card hover:shadow-float ring-1 ring-black/[0.03] hover:-translate-y-1 transition-all duration-300" 
+                  onClick={()=>{ setSelectedItem(item); setView('DETAIL'); }}>
+                  <div className="aspect-[4/3] rounded-[1.25rem] overflow-hidden mb-4 relative bg-neutral-muted">
+                    <img src={item.photos[0]} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" loading="lazy"/>
+                    <button onClick={(e)=>{e.stopPropagation(); toggleWishlist(item);}} className="absolute top-4 right-4 hover:scale-110 transition-all drop-shadow-md z-10 text-[#EF4444] fill-[#EF4444]"><I.Heart /></button>
+                  </div>
+                  
+                  <div className="flex items-start justify-between gap-2 mb-1 px-1">
+                    <h3 className="font-serif font-bold text-2xl text-neutral-dark line-clamp-1 flex-1">{item.title}</h3>
+                  </div>
+                  <p className="text-sm text-neutral-gray mb-3 font-medium px-1">{t(item.type)} · <span className="text-brand-accent">{t(item.area)}</span></p>
+                  
+                  <div className="mt-auto pt-4 border-t border-neutral-border px-1">
+                     <p className="text-xl"><span className="font-bold text-neutral-dark">{formatPrice(item.price)}</span></p>
+                  </div>
+                </div>
+            ))}
+        </div>
+      )}
+    </div>
+    <SiteFooter />
+  </div>
+)};
+
+const TripsView = ({ setView }) => (
+  <div className="w-full h-full overflow-y-auto bg-white">
+    <div className="max-w-5xl mx-auto py-20 px-6 animate-fade-in min-h-[70vh]">
+      <h1 className="text-4xl font-serif font-bold text-neutral-dark mb-6">Trips</h1>
+      <div className="text-neutral-gray text-lg p-12 rounded-3xl border border-neutral-border shadow-sm">No trips booked yet. <button onClick={()=>setView('HOME')} className="text-brand-primary underline font-bold hover:text-brand-accent transition-colors">Start searching</button></div>
+    </div>
+    <SiteFooter />
+  </div>
+);
+
+// ─── HOST DASHBOARD ─────────────────────────────────────────────────────────
+const HostDashView = ({ setView }) => {
+  const { formatPrice } = useI18n();
+  return (
+  <div className="w-full h-full overflow-y-auto bg-neutral-light">
+    <div className="max-w-7xl mx-auto py-12 px-6 animate-fade-in min-h-[70vh]">
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-4xl font-serif font-bold text-neutral-dark">Hosting Dashboard</h1>
+        <Btn onClick={()=>setView('HOME')} variant="outline">Preview as Guest</Btn>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+        <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-border flex flex-col justify-center">
+          <p className="text-sm text-neutral-gray font-bold uppercase tracking-wider mb-2">Earnings (30 Days)</p>
+          <p className="text-3xl font-serif font-bold text-brand-primary">{formatPrice(145000)}</p>
+        </div>
+        <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-border flex flex-col justify-center">
+          <p className="text-sm text-neutral-gray font-bold uppercase tracking-wider mb-2">Upcoming Bookings</p>
+          <p className="text-3xl font-serif font-bold text-neutral-dark">12 <span className="text-sm font-medium text-[#10B981] ml-2">↑ 3 this week</span></p>
+        </div>
+        <div className="bg-white p-6 rounded-3xl shadow-sm border border-neutral-border flex flex-col justify-center">
+          <p className="text-sm text-neutral-gray font-bold uppercase tracking-wider mb-2">Overall Rating</p>
+          <p className="text-3xl font-serif font-bold text-[#F59E0B]">4.9 <span className="text-sm font-medium text-neutral-gray ml-2">(148 reviews)</span></p>
+        </div>
+      </div>
+      
+      <h2 className="text-2xl font-serif font-bold text-neutral-dark mb-6">Your Properties</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="bg-white rounded-3xl shadow-sm border border-neutral-border p-4 flex gap-6 items-center">
+          <img src={STAYS[0].photos[0]} className="w-32 h-32 rounded-2xl object-cover" />
+          <div className="flex-1">
+             <h3 className="font-bold text-lg mb-1">{STAYS[0].title}</h3>
+             <p className="text-sm text-neutral-gray mb-3">{STAYS[0].area}</p>
+             <div className="flex gap-2">
+               <button className="px-4 py-2 bg-neutral-muted rounded-full text-xs font-bold hover:bg-neutral-border transition-colors">Edit Listing</button>
+               <button className="px-4 py-2 bg-neutral-muted rounded-full text-xs font-bold hover:bg-neutral-border transition-colors">View Calendar</button>
+             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <SiteFooter />
+  </div>
+)};
+
+// ─── MESSAGES VIEW ──────────────────────────────────────────────────────────
+const MessagesView = ({ setView }) => (
+  <div className="w-full h-full overflow-hidden bg-white flex">
+    <div className="w-[360px] shrink-0 border-r border-neutral-border h-full flex flex-col bg-neutral-light">
+       <div className="p-6 border-b border-neutral-border bg-white">
+         <h1 className="text-2xl font-serif font-bold text-neutral-dark">Messages</h1>
+       </div>
+       <div className="flex-1 overflow-y-auto p-4 space-y-2">
+         <div className="p-4 bg-brand-primary/5 border border-brand-primary/20 rounded-2xl cursor-pointer">
+            <div className="flex justify-between items-start mb-1">
+              <span className="font-bold text-sm text-neutral-dark">AyurYoga Eco-Ashram</span>
+              <span className="text-[10px] text-brand-primary font-bold">10:42 AM</span>
+            </div>
+            <p className="text-sm text-neutral-dark font-medium truncate">We look forward to hosting you!</p>
+         </div>
+         <div className="p-4 hover:bg-white rounded-2xl cursor-pointer transition-colors border border-transparent">
+            <div className="flex justify-between items-start mb-1">
+              <span className="font-bold text-sm text-neutral-dark">MysuruStays Support</span>
+              <span className="text-[10px] text-neutral-gray">Yesterday</span>
+            </div>
+            <p className="text-sm text-neutral-gray truncate">Your payment was successful.</p>
+         </div>
+       </div>
+    </div>
+    <div className="flex-1 h-full flex flex-col bg-white">
+      <div className="p-6 border-b border-neutral-border flex items-center justify-between bg-white shadow-sm z-10">
+         <div>
+           <h2 className="font-bold text-lg text-neutral-dark">AyurYoga Eco-Ashram</h2>
+           <p className="text-xs text-[#10B981] font-bold">Online</p>
+         </div>
+         <button className="px-4 py-2 border border-neutral-border rounded-full text-xs font-bold hover:border-brand-primary transition-colors">View Listing</button>
+      </div>
+      <div className="flex-1 overflow-y-auto p-8 bg-neutral-light/30">
+         <div className="flex flex-col gap-6">
+            <div className="self-center text-xs font-bold text-neutral-gray bg-neutral-muted px-4 py-1 rounded-full">Today</div>
+            <div className="flex gap-4 max-w-[80%]">
+               <div className="w-10 h-10 rounded-full bg-brand-primary flex items-center justify-center text-white font-bold text-sm shrink-0">AY</div>
+               <div className="bg-neutral-muted p-4 rounded-2xl rounded-tl-sm text-sm text-neutral-dark shadow-sm">
+                 Namaste! Thank you for booking with us. What time do you expect to arrive?
+               </div>
+            </div>
+            <div className="flex gap-4 max-w-[80%] self-end flex-row-reverse">
+               <div className="bg-brand-primary p-4 rounded-2xl rounded-tr-sm text-sm text-white shadow-sm">
+                 Hello! I'll be arriving around 3 PM tomorrow.
+               </div>
+            </div>
+         </div>
+      </div>
+      <div className="p-6 border-t border-neutral-border bg-white">
+         <div className="relative">
+           <input type="text" placeholder="Type a message..." className="w-full bg-neutral-muted rounded-full pl-6 pr-14 py-4 text-sm font-medium focus:outline-none focus:ring-2 ring-brand-primary/20" />
+           <button className="absolute right-2 top-2 bottom-2 w-10 bg-brand-primary text-white rounded-full flex items-center justify-center hover:bg-brand-hover transition-colors shadow-sm">
+             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+           </button>
+         </div>
+      </div>
+    </div>
+  </div>
+);
+
+function ProfileView({ user, setView }) {
+  return (
+    <div className="w-full h-full overflow-y-auto bg-white">
+      <div className="max-w-6xl mx-auto py-12 px-6 animate-fade-in flex flex-col md:flex-row gap-16 min-h-[70vh]">
+        
+        {/* Left Column (Card) */}
+        <div className="w-full md:w-[320px] shrink-0">
+          <div className="bg-white border border-neutral-border rounded-3xl shadow-card p-8 flex flex-col items-center text-center relative overflow-hidden">
+             <div className="w-32 h-32 bg-brand-primary text-white rounded-full flex items-center justify-center text-5xl font-bold font-serif mb-4 shadow-inner relative z-10">
+               {user?.initials || 'P'}
+             </div>
+             <h2 className="text-3xl font-serif font-bold text-neutral-dark">{user?.name || 'Puneethkumar'}</h2>
+             <p className="text-neutral-gray font-medium mt-1 mb-4">Guest</p>
+             <button className="text-sm font-bold bg-neutral-muted px-4 py-2 rounded-full hover:bg-[#E5E5E5] transition-colors mb-6">Edit Profile</button>
+             
+             <div className="w-full text-left pt-6 border-t border-neutral-border">
+               <h3 className="font-bold text-lg mb-2">Complete your profile</h3>
+               <p className="text-sm text-neutral-gray mb-4">Your MysuruStays profile is an important part of every reservation. Create yours to help other hosts and guests get to know you.</p>
+               <button className="w-full bg-brand-primary text-white font-bold py-3 rounded-xl hover:bg-brand-hover transition-colors">Get started</button>
+             </div>
+          </div>
+        </div>
+
+        {/* Right Column (Info) */}
+        <div className="flex-1">
+          <h1 className="text-4xl font-serif font-bold text-neutral-dark mb-8">About me</h1>
+          
+          <div className="bg-neutral-muted/30 p-8 rounded-3xl border border-neutral-border mb-8 border-dashed">
+            <h3 className="font-bold text-lg mb-2">Past trips</h3>
+            <p className="text-neutral-gray">You haven't booked any trips yet. <button onClick={()=>setView('HOME')} className="text-brand-primary font-bold hover:underline">Explore Mysuru stays</button></p>
+          </div>
+
+          <div className="border-t border-neutral-border pt-8 mb-8">
+            <h3 className="font-bold text-xl mb-4">Connections</h3>
+            <p className="text-neutral-gray mb-4">You have no connections right now.</p>
+          </div>
+
+          <div className="border-t border-neutral-border pt-8">
+            <button className="text-brand-primary font-bold underline hover:text-brand-hover transition-colors">Show reviews I've written</button>
+          </div>
+        </div>
+
+      </div>
+      <SiteFooter />
+    </div>
+  );
+};
+
+// ─── SITE FOOTER ────────────────────────────────────────────────────────
+const SiteFooter = () => (
+  <footer className="bg-[#F7F7F7] border-t border-neutral-border py-12 px-8 text-sm text-neutral-dark">
+    <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10 mb-10 pb-10 border-b border-neutral-border">
+      <div>
+        <h4 className="font-bold mb-4 text-base">Support</h4>
+        <ul className="space-y-3">
+          <li><a href="#" className="hover:underline">Help Centre</a></li>
+          <li><a href="#" className="hover:underline">Get help with a safety issue</a></li>
+          <li><a href="#" className="hover:underline">AirCover</a></li>
+          <li><a href="#" className="hover:underline">Anti-discrimination</a></li>
+          <li><a href="#" className="hover:underline">Disability support</a></li>
+          <li><a href="#" className="hover:underline">Cancellation options</a></li>
+          <li><a href="#" className="hover:underline">Report neighbourhood concern</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 className="font-bold mb-4 text-base">Hosting</h4>
+        <ul className="space-y-3">
+          <li><a href="#" className="hover:underline">MysuruStay your home</a></li>
+          <li><a href="#" className="hover:underline">MysuruStay your experience</a></li>
+          <li><a href="#" className="hover:underline">MysuruStay your service</a></li>
+          <li><a href="#" className="hover:underline">AirCover for Hosts</a></li>
+          <li><a href="#" className="hover:underline">Hosting resources</a></li>
+          <li><a href="#" className="hover:underline">Community forum</a></li>
+          <li><a href="#" className="hover:underline">Hosting responsibly</a></li>
+          <li><a href="#" className="hover:underline">Join a free hosting class</a></li>
+          <li><a href="#" className="hover:underline">Find a co‑host</a></li>
+          <li><a href="#" className="hover:underline">Refer a host</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 className="font-bold mb-4 text-base">MysuruStay</h4>
+        <ul className="space-y-3">
+          <li><a href="#" className="hover:underline">2026 summer Release</a></li>
+          <li><a href="#" className="hover:underline">Newsroom</a></li>
+          <li><a href="#" className="hover:underline">Careers</a></li>
+          <li><a href="#" className="hover:underline">Investors</a></li>
+          <li><a href="#" className="hover:underline font-bold">mysorestay.org emergency stays</a></li>
+        </ul>
+      </div>
+    </div>
+    <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between text-neutral-gray text-sm">
+      <div className="flex flex-wrap items-center gap-2 mb-4 md:mb-0">
+        <span>© 2026 mysorestay, Inc.</span>
+        <span>·</span>
+        <a href="#" className="hover:underline">Privacy</a>
+        <span>·</span>
+        <a href="#" className="hover:underline">Terms</a>
+        <span>·</span>
+        <a href="#" className="hover:underline">Company details</a>
+      </div>
+      <div className="flex items-center gap-4 font-bold text-neutral-dark">
+        <button className="flex items-center gap-2 hover:underline"><I.Globe /> English (IN)</button>
+        <button className="hover:underline">₹ INR</button>
+      </div>
+    </div>
+  </footer>
+);
+
+// ─── STARTUP DISCOUNT MODAL ─────────────────────────────────────────────────
+const DiscountModal = ({ open, onClose, onLogin }) => {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[6000] flex items-center justify-center p-4">
+      <div className="absolute inset-0 modal-overlay" onClick={onClose}></div>
+      <div className="relative bg-white w-full max-w-md rounded-[2rem] shadow-2xl p-8 animate-scale-in text-center border border-neutral-border">
+        <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-full hover:bg-neutral-muted transition-colors"><I.X/></button>
+        <div className="w-20 h-20 bg-brand-primary/10 rounded-full flex items-center justify-center text-brand-primary mx-auto mb-6">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+        </div>
+        <h2 className="text-3xl font-serif font-bold text-neutral-dark mb-3">Unlock 15% Off!</h2>
+        <p className="text-neutral-gray mb-8 font-medium">Sign in or create an account today to get exclusive discounts on your first wellness retreat, hospital booking, or dining experience in Mysuru.</p>
+        <Btn onClick={() => { onClose(); onLogin(); }} cls="w-full py-4 text-lg mb-4 shadow-lg shadow-brand-primary/20" variant="primary">Log in or sign up</Btn>
+        <button onClick={onClose} className="text-sm text-neutral-gray font-bold hover:underline transition-colors">Maybe later</button>
+      </div>
+    </div>
+  );
+};
+
+const HostView = ({ setView }) => (
+  <div className="max-w-5xl mx-auto py-20 px-6 text-center animate-fade-in">
+    <h1 className="text-5xl font-serif font-bold text-neutral-dark mb-6">Become a Host</h1>
+    <p className="text-neutral-gray text-xl mb-10 max-w-2xl mx-auto">Join thousands of hosts in Mysuru offering wellness, healing, and peaceful spaces to global travelers.</p>
+    <Btn onClick={()=>setView('HOME')} variant="primary" cls="py-4 px-10 text-lg shadow-lg">Get Started</Btn>
+  </div>
+);
+
+// ─── APP ROOT ──────────────────────────────────────────────────────────────────
+const App = () => {
+  const [lang, setLang] = useState('English (IN)');
+  const [curr, setCurr] = useState('₹ INR');
+  const [searchArea, setSearchArea] = useState('');
+  const [searchDates, setSearchDates] = useState('');
+  const [searchGuests, setSearchGuests] = useState('');
+  const [wishlist, setWishlist] = useState([]);
+  
+  const toggleWishlist = useCallback((item) => {
+    setWishlist(prev => prev.some(w => w.id === item.id) ? prev.filter(w => w.id !== item.id) : [...prev, item]);
+  }, []);
+
+  const t = useCallback((k) => {
+    if (lang === 'English (IN)') return k;
+    return TRANSLATIONS[lang]?.[k] || k;
+  }, [lang]);
+  
+  const formatPrice = useCallback((p) => {
+    const { rate, symbol } = EXCHANGE_RATES[curr] || EXCHANGE_RATES['₹ INR'];
+    if (typeof p === 'string') {
+      return p.replace(/₹(\d+)/g, (match, num) => symbol + Math.round(parseInt(num) * rate).toLocaleString());
+    }
+    const converted = Math.round(p * rate);
+    return symbol + converted.toLocaleString();
+  }, [curr]);
+
+  const [role, setRole] = useState('GUEST');
+  const [view, setView] = useState('HOME');
+  const [user, setUser] = useState(null);
+  const [showAuth, setShowAuth] = useState(false);
+  const [showLang, setShowLang] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [selectedItem, setSelectedItem] = useState(null);
+
+  const [showDiscount, setShowDiscount] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      const timer = setTimeout(() => setShowDiscount(true), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [user]);
+
+  return (
+    <I18nContext.Provider value={{ lang, setLang, curr, setCurr, t, formatPrice }}>
+      <div className="min-h-screen flex flex-col font-sans bg-[#EAE5D9] text-neutral-dark selection:bg-brand-gold/30">
+        <AuthModal open={showAuth} onClose={()=>setShowAuth(false)} onLogin={setUser}/>
+        <LocaleModal open={showLang} onClose={()=>setShowLang(false)} />
+        <HelpModal open={showHelp} onClose={()=>setShowHelp(false)} />
+        <DiscountModal open={showDiscount} onClose={()=>setShowDiscount(false)} onLogin={()=>{setShowDiscount(false); setShowAuth(true);}} />
+        
+        <TopNav user={user} role={role} setRole={setRole} view={view} setView={setView}
+          onAuthOpen={()=>setShowAuth(true)} onLogout={()=>setUser(null)} onLangOpen={()=>setShowLang(true)} onHelpOpen={()=>setShowHelp(true)}
+          searchArea={searchArea} setSearchArea={setSearchArea}
+          searchDates={searchDates} setSearchDates={setSearchDates}
+          searchGuests={searchGuests} setSearchGuests={setSearchGuests} />
+
+        <main className="flex-1 overflow-hidden relative flex">
+          {view==='HOME'   && <GuestHome searchArea={searchArea} setView={setView} setSelectedItem={setSelectedItem} wishlist={wishlist} toggleWishlist={toggleWishlist} />}
+          {view==='DETAIL' && <GuestDetail setView={setView} item={selectedItem} wishlist={wishlist} toggleWishlist={toggleWishlist} />}
+          {view==='PROFILE' && <ProfileView user={user} setView={setView} />}
+          {view==='WISHLISTS' && <WishlistsView setView={setView} wishlist={wishlist} toggleWishlist={toggleWishlist} setSelectedItem={setSelectedItem} />}
+          {view==='TRIPS' && <TripsView setView={setView} />}
+          {view==='MESSAGES' && <MessagesView setView={setView} />}
+          {view==='BECOME_HOST' && (
+            <div className="w-full h-full overflow-y-auto bg-white">
+              <HostView setView={setView} />
+              <SiteFooter />
+            </div>
+          )}
+          {(view==='HOST_DASH') && <HostDashView setView={setView} />}
+          {(view==='ADMIN_DASH') && (
+             <div className="p-20 w-full text-center text-xl text-neutral-gray font-medium animate-fade-in bg-white h-full">Dashboard access is restricted in this interactive demo. <button onClick={()=>setView('HOME')} className="text-brand-primary underline font-bold ml-2">Return home</button></div>
+          )}
+        </main>
+      </div>
+    </I18nContext.Provider>
+  );
+};
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
